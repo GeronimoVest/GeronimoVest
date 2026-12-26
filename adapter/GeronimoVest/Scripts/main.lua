@@ -417,6 +417,10 @@ hook("/Script/Niagara.NiagaraFunctionLibrary:SpawnSystemAtLocation",function(_, 
     end
     if #recentSpawns>=16 then table.remove(recentSpawns,1) end
     recentSpawns[#recentSpawns+1]={actor=actor,time=clock,kind=kind,x=x,y=y,z=z}
+    -- Classify only after deduplication so a second spawn just across the
+    -- boundary cannot produce both a regular and a close-range accent.
+    if kind=="NEAR" and (x~=0 or y~=0 or z~=0) and (px~=0 or py~=0 or pz~=0)
+        and (x-px)^2+(y-py)^2+(z-pz)^2<=200^2 then kind="HOTBLAST" end
     local ok,side=pcall(sector,pawn,location,nil,1200)
     emit(kind,ok and side or "U",0)
 end)
