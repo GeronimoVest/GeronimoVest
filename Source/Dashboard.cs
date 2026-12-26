@@ -14,7 +14,7 @@ partial class Bridge {
         readonly bool testing;
         Label status,percent,stats,state,help,audioInfo,directInfo,profileNote,saveState;
         Label handReadout,exportNote,latency;
-        Button face,faceTest;Label headInfo;
+        Button holsterMode,face,faceTest;Label headInfo;
         Button snapMode,firmMode,dynamicMode,strictMode,rawMode;
         readonly List<Button> hands=new List<Button>(),slots=new List<Button>();
         readonly string[] handKeys={"auto","L","R"};
@@ -117,12 +117,12 @@ partial class Bridge {
         void ExportJournal(){
             if(testing)return;
             try{
-                using(var dialog=new SaveFileDialog{Title="Export recent events",Filter="Text log (*.txt)|*.txt",FileName="GeronimoVest-1.5.2-"+DateTime.Now.ToString("yyyyMMdd-HHmmss")+".txt",RestoreDirectory=true}){
+                using(var dialog=new SaveFileDialog{Title="Export recent events",Filter="Text log (*.txt)|*.txt",FileName="GeronimoVest-1.5.3-"+DateTime.Now.ToString("yyyyMMdd-HHmmss")+".txt",RestoreDirectory=true}){
                     if(dialog.ShowDialog(this)!=DialogResult.OK)return;
                     string[] rows=History();
                     if(rows.Length==0){exportNote.Text="No events yet.";return;}
                     Array.Reverse(rows);
-                    WriteConfig(dialog.FileName,"GeronimoVest 1.5.2   "+DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss zzz")+Environment.NewLine
+                    WriteConfig(dialog.FileName,"GeronimoVest 1.5.3   "+DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss zzz")+Environment.NewLine
                         +"Local time | Source | Event | Result and bridge delay"+Environment.NewLine+String.Join(Environment.NewLine,rows)+Environment.NewLine);
                     exportNote.Text="Exported "+rows.Length+" recent events.";
                 }
@@ -143,11 +143,11 @@ partial class Bridge {
             testing=test||mock;
             if(!testing)LoadStartupSettings();
             saved=CurrentConfig();
-            Text="Geronimo  /  Vest Bridge  1.5.2";BackColor=ink;ForeColor=Color.White;DoubleBuffered=true;
+            Text="Geronimo  /  Vest Bridge  1.5.3";BackColor=ink;ForeColor=Color.White;DoubleBuffered=true;
             AutoScaleMode=AutoScaleMode.None;ClientSize=new Size(938,654);
             FormBorderStyle=FormBorderStyle.FixedSingle;MaximizeBox=false;StartPosition=FormStartPosition.CenterScreen;
             Line(this,"GERONIMO",24,16,177,36,26,Color.White,true);
-            Line(this,"VEST BRIDGE   /   1.5.2",26,50,174,22,12,accent,true);
+            Line(this,"VEST BRIDGE   /   1.5.3",26,50,174,22,12,accent,true);
             status=Line(this,"",226,17,291,30,18,Color.White,true);
             saveState=Line(this,"",227,49,297,22,13,muted);
             Line(this,"MASTER",538,28,70,32,12,muted,true);
@@ -199,7 +199,7 @@ partial class Bridge {
             p=Page("Explosions","Lower the threshold to detect quieter blasts. Shorten the retrigger interval for closer bursts.");
             dynamicMode=Btn(p,"",457,13,231,()=>dynamicBlast=!dynamicBlast,false,33);
             dynamicMode.BringToFront();
-            Row(p,77,"Full blast","blast","blast");Row(p,116,"Nearby blast","near","near");
+            Row(p,77,"Close blast","blast","hotblast");Row(p,116,"Nearby blast","near","near");
             Row(p,155,"Bang","bang","bang");Row(p,194,"Flashbang","flashbang","flashbang");
             Row(p,233,"Pressure","pressure",null);Row(p,272,"Rebound","rebound",null);
             Row(p,311,"Decay","decay",null);Row(p,350,"Audio threshold","threshold",null);
@@ -231,7 +231,7 @@ partial class Bridge {
             Box(p,23,291,665,1,soft);
             Btn(p,"Reset to defaults",23,323,209,()=>Profile(3));
             Line(p,"Restore 25% master strength and original controls. Named snapshots remain available.",255,307,431,69,15,muted);
-            Line(p,testing?@"%LOCALAPPDATA%\GeronimoVest\1.5.2":configDir,23,389,664,34,13,muted);
+            Line(p,testing?@"%LOCALAPPDATA%\GeronimoVest\1.5.3":configDir,23,389,664,34,13,muted);
             p=Page("Calibration","Choose the firing hand or use automatic detection. Tests bypass the hand lock.");
             for(int i=0;i<3;i++){
                 string key=handKeys[i];
@@ -246,12 +246,13 @@ partial class Bridge {
             TestSide(p,361,"rifle","L","Left rifle");TestSide(p,530,"rifle","R","Right rifle");
             Row(p,321,"Rear strength","rear",null);
             Line(p,"Start low. Check each shoulder and its matching back panel. If reversed, use Swap sides on Connection. Pistol rear feedback is lighter than rifle feedback.",23,365,665,61,15,muted);
-            p=Page("Equipment","Support uses recent grip input. Reload, slide and bump need the optional game adapter.");
+            p=Page("Equipment","Gear uses the adapter. Holster assist estimates stow sounds and may misfire.");
+            holsterMode=Btn(p,"",457,13,231,()=>holsterAssist=!holsterAssist,false,33);holsterMode.BringToFront();
             Row(p,75,"Support side","support","support");
             Row(p,118,"Magazine seat","reload","reload");
             Row(p,161,"Slide or bolt","slide","slide");
             Row(p,204,"Weapon bump","bump","bump");
-            Line(p,"Support is a share of recoil, up to 65%. Its test simulates a two-hand rifle shot.",23,246,665,28,14,muted);
+            Row(p,245,"Holster thump","holster","holster");
             Box(p,23,282,664,1,soft);
             face=Btn(p,"",23,297,211,()=>faceOn=!faceOn);
             headInfo=Line(p,"",245,298,225,37,14,accent,true);
@@ -330,6 +331,7 @@ partial class Bridge {
             face.Text=faceOn?"NVG face tap: On":"NVG face tap: Off";
             headInfo.Text=headPresent?"Head detected":"Head not detected";
             faceTest.Enabled=faceOn&&headPresent&&detected&&!paused;
+            holsterMode.Text=holsterAssist?"Holster assist: On":"Holster assist: Off";
             snapMode.Text=stockAssist?"Snap assist: On":"Snap assist: Off";firmMode.Text=firmStock?"Firm stock: On":"Firm stock: Off";
             echo.Text=echoOn?"Hit echo: On":"Hit echo: Off";int index=Array.IndexOf(weaponKeys,weapon);weapons.Text="Weapon: "+weaponLabels[index]+"   ▼";foreach(ToolStripMenuItem item in weaponMenu.Items)item.Checked=item.Text==weaponLabels[index];shots.Text=through?"Front then back":"Front + back";
             launch.Enabled=!checkingExit&&!game&&!ready&&Now>=launchAfter;

@@ -63,6 +63,11 @@ partial class Bridge {
                     if(s==1)a[i]=0;
                 }
             }
+        }else if(n=="holster"){
+            // Centred front impact then a lighter settling pulse.
+            int q=s==0?p:p*45/100;
+            a[5]=a[6]=q;a[9]=a[10]=q*3/4;
+            if(s==0)a[4]=a[7]=q/3;
         }else if(n=="reload"||n=="slide"||n=="bump"){
             int q=s==0?p:p*55/100;
             int start=n=="reload"?(s==0?8:4):n=="slide"?(s==0?4:0):s==0?0:20;
@@ -121,7 +126,7 @@ partial class Bridge {
             case "near":case "blast":return dynamicBlast?6:5;
             case "bang":case "flashbang":return 2;
             case "struggle":return 3;
-            case "reload":case "slide":case "bump":case "drag":case "kick":return 2;
+            case "holster":case "reload":case "slide":case "bump":case "drag":case "kick":return 2;
             case "hit":return e.echo?3:1;
             case "shot":return (e.travel&&e.key!="suppressed"&&Gain("rear")>0)||e.key=="shotgun"||e.key=="precision"?2:1;
             default:return 1;
@@ -140,6 +145,7 @@ partial class Bridge {
             case "kick":return e.stage==0?100:70;
             case "shot":return e.travel&&e.stage==1&&e.key!="shotgun"&&e.key!="precision"?40:e.key=="smg"?40:e.key=="suppressed"?35:e.key=="pistol"?45:e.key=="precision"?105:e.key=="shotgun"?50:70;
             case "hit":return e.echo?(e.stage==0?55:e.stage==1?75:35):130;
+            case "holster":return e.stage==0?78:52;
             case "stock":return 65;
             case "drag":return 95;
             case "struggle":return e.stage==1?45:78;
@@ -191,15 +197,18 @@ partial class Bridge {
             }
         }
         var x=new Effect{name="blast",key="blast",side="U"};
+        var close=new Effect{name="blast",key="blast",side="U",power=150};
+        Check(Shape(close).Max()>Shape(x).Max()&&Shape(close).Max()<=85);
         var y=new Effect{name="shot",key="rifle",side="L"};
         x.frame=Shape(x);y.frame=Shape(y);
         var mixed=Composite(new List<Effect>{x,y});
         Check(mixed[0]>=y.frame[0]&&mixed[11]==x.frame[11]&&mixed.Max()<=85);
-        foreach(string name in new[]{"reload","slide","bump","grab","hold","drag","struggle","release","aim","pickup","whiz","kick","blast","near","bang","flashbang","hit","optic","stock"}){
+        foreach(string name in new[]{"holster","reload","slide","bump","grab","hold","drag","struggle","release","aim","pickup","whiz","kick","blast","near","bang","flashbang","hit","optic","stock"}){
             var e=new Effect{name=name,key=Key(name),side="L",echo=true};
             for(int i=0;i<Stages(e);i++){
                 e.stage=i;var frame=Shape(e);
                 Check(frame.Length==40&&frame.Max()>0&&frame.Max()<=85&&Duration(e)>0);
+                if(name=="holster")Check(frame[5]==frame[6]&&frame[5]>0&&frame.Skip(20).Sum()==0);
                 if(name=="kick"&&i==1)Check(frame.Take(20).Sum()==0&&frame.Skip(20).Sum()>0);
             }
         }

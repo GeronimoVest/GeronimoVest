@@ -29,7 +29,7 @@ partial class Bridge {
                         long stamp;int serial;
                         if(fields.Length!=5||fields[0]!="GRV2"||!long.TryParse(fields[1],out stamp)||!int.TryParse(fields[2],out serial)||
                         stamp<Unix()-2||stamp>Unix()+1||Array.IndexOf(new[]{"L","R","U","FL","FR","BL","BR","F","B"},fields[4])<0)continue;
-                        if(Array.IndexOf(new[]{"NVG","SLIDE","RELOAD","BUMP","READY","SHOT","KICK","HIT","STOCK","BLAST","NEAR","BANG","FLASHBANG","AIM","GRAB","HOLD","DRAG","STRUGGLE","RELEASE","PICKUP","WHIZ","PISTOL","RIFLE","SHOTGUN","SMG","PRECISION","SUPPRESSED"},fields[3])>=0)accept(fields[3].ToLowerInvariant(),fields[4]);
+                        if(Array.IndexOf(new[]{"HOTBLAST","HOLSTER","NVG","SLIDE","RELOAD","BUMP","READY","SHOT","KICK","HIT","STOCK","BLAST","NEAR","BANG","FLASHBANG","AIM","GRAB","HOLD","DRAG","STRUGGLE","RELEASE","PICKUP","WHIZ","PISTOL","RIFLE","SHOTGUN","SMG","PRECISION","SUPPRESSED"},fields[3])>=0)accept(fields[3].ToLowerInvariant(),fields[4]);
                     }
                 }
             }catch(IOException){}catch(UnauthorizedAccessException){}
@@ -77,10 +77,11 @@ partial class Bridge {
         return Boom(e.name)?"blast":e.name=="shot"?"shot"+e.side:e.name=="hit"?"hit":"contact";
     }
     static int Priority(string name){
-        switch(name){case "near":case "blast":case "bang":case "flashbang":return 5;case "hit":return 4;case "kick":case "reload":case "slide":case "bump":return 3;case "shot":case "grab":case "release":case "stock":return 2;default:return 1;}
+        switch(name){case "near":case "blast":case "bang":case "flashbang":return 5;case "hit":return 4;case "holster":case "kick":case "reload":case "slide":case "bump":return 3;case "shot":case "grab":case "release":case "stock":return 2;default:return 1;}
     }
     static void QueueCue(string name,string side,string origin,int power=100){
         if(paused||!detected){Note(origin,name,"Filtered: "+(paused?"paused":"no vest"),Now);return;}
+        if(name=="hotblast"){name="blast";power=150;}
         bool twoHandTest=name=="support"&&origin=="Preview";
         if(twoHandTest){name="rifle";side=stockLeft?"L":"R";}
         bool firing=Gun(name)||name=="shot";
@@ -150,7 +151,7 @@ partial class Bridge {
         if(e.origin=="Preview")return null;
         bool shot=e.name=="shot";
         int hold=Boom(e.name)?(dynamicBlast?(12*Gain("retrigger")/100)*10:960):
-            e.name=="reload"?300:e.name=="bump"?220:e.name=="slide"?180:e.name=="optic"?130:e.name=="stock"?350:e.name=="kick"?175:e.name=="hit"?135:shot?50*100/Gain("rapid"):75;
+            e.name=="holster"?400:e.name=="reload"?300:e.name=="bump"?220:e.name=="slide"?180:e.name=="optic"?130:e.name=="stock"?350:e.name=="kick"?175:e.name=="hit"?135:shot?50*100/Gain("rapid"):75;
         if(shot && e.origin=="Audio" && ActiveHand(t)=="U" && recent.TryGetValue("lastGameShot",out prev) && e.time-prev<115)return "paired game shot";
         if(shot && e.origin=="Audio" && queued.Exists(q=>q.origin=="Game" && q.name=="shot" &&
             (q.side==e.side||ActiveHand(t)=="U") && Math.Abs(q.time-e.time)<55))return "direct shot";
@@ -194,7 +195,7 @@ partial class Bridge {
                 if(e.origin!="Preview"){
                     recent[e.name=="shot"||Boom(e.name)?lane:e.name]=e.time;
                     if(e.name=="shot"){recent[lane+e.origin]=e.time;if(e.origin=="Game")recent["lastGameShot"]=e.time;MarkShot();}
-                    if(e.name=="reload"||e.name=="slide"||e.name=="bump")recent["gear"]=e.time;
+                    if(e.name=="holster"||e.name=="reload"||e.name=="slide"||e.name=="bump")recent["gear"]=e.time;
                     if(e.origin=="Game"&&lane=="contact")recent["contact"]=e.time;
                 }
                 activeEffects.Add(e);

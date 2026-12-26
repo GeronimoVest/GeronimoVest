@@ -260,7 +260,7 @@ partial class Bridge {
                 using(var p=Process.Start(info)){
                     try{
                         var reader=p.StandardOutput.BaseStream;byte[] bytes=new byte[960];short[] mono=new short[480];
-                        var classifier=new Cues();int offset=0;
+                        var classifier=new Cues();HolsterDetector stow=null;int offset=0;
                         sound="Starting";
                         while(!stop && game && enabled && !paused && detected && epoch==audioEpoch){
                             var read=reader.ReadAsync(bytes,offset,960-offset);
@@ -274,6 +274,8 @@ partial class Bridge {
                                 classifier.StockAssist=stockAssist;classifier.BlastRetrigger=Gain("retrigger");classifier.DynamicBlast=dynamicBlast;
                                 classifier.BlastThreshold=Gain("threshold");var hit=classifier.Push(mono);
                                 for(int j=0;j<mono.Length;j+=4)if(mono[j]>90||mono[j]<-90){Interlocked.Exchange(ref signalAt,Now);break;}
+                                if(!holsterAssist)stow=null;
+                                else if((stow??(stow=new HolsterDetector())).Push(mono) && (hit==null||hit=="stock"||hit=="optic"))hit="holster";
                                 if(hit!=null){if(hit=="shot")Interlocked.Exchange(ref shotTime,Now);Interlocked.Increment(ref heard);if(hit=="shot"&&!AcceptAudioShot())Note("Audio",hit,"Filtered: no trigger",Now);else QueueCue(hit,"U","Audio",classifier.BlastPower);}
                             }
                         }

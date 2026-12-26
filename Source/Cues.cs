@@ -31,7 +31,10 @@ public sealed class Cues
         stockHold=kickHold=DynamicBlast?10:34;
         BlastPower=DynamicBlast?(int)Math.Min(120,65+25*Math.Sqrt(total/Cutoff)):100;
         // Cue level only. The mix cannot identify actual distance or damage.
-        if(repeat)return "bang";return total>=Cutoff ? "blast" : "near";
+        if(repeat)return "bang";
+        // Expand the top of the full-blast curve only. Audio power is not range.
+        if(DynamicBlast && BlastPower>105)BlastPower=Math.Min(150,105+3*(BlastPower-105));
+        return total>=Cutoff ? "blast" : "near";
     }
     public string Push(short[] samples)
     {
