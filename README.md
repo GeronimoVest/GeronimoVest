@@ -6,6 +6,10 @@
 
 **[Download v1.5.1](https://github.com/GeronimoVest/GeronimoVest/releases/download/v1.5.1/GeronimoVest-1.5.1.zip)** · [Installation](docs/Installation.txt) · [First session](docs/How-to-Launch-Mod.txt) · [What's new](CHANGELOG.md)
 
+**[Trigger to TactSuit · 60 seconds](https://geronimovest.github.io/GeronimoVest/#videos)** · [1080p60 MP4](https://github.com/GeronimoVest/GeronimoVest/releases/download/v1.5.1/GeronimoVest-1.5.1-Trigger-to-TactSuit.mp4) · [CROSS by DefBeats](https://www.youtube.com/watch?v=pKoBqB_exVM)
+
+Recorded on 1.5.0 with the original bHaptics display. The test prompted the shoulder and recovery changes in 1.5.1. Contains flashes.
+
 [Watch Range to Contact · 39-second demo](https://www.youtube.com/watch?v=cCaTl4QVaao)
 
 ![Dashboard showing connection checks, master strength and the Steam launcher](docs/images/dashboard.png)
