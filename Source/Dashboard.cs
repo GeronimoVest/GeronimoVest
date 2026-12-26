@@ -14,6 +14,7 @@ partial class Bridge {
         readonly bool testing;
         Label status,percent,stats,state,help,audioInfo,directInfo,profileNote,saveState;
         Label handReadout,exportNote,latency;
+        Button face,faceTest;Label headInfo;
         Button snapMode,firmMode,dynamicMode,strictMode,rawMode;
         readonly List<Button> hands=new List<Button>(),slots=new List<Button>();
         readonly string[] handKeys={"auto","L","R"};
@@ -38,7 +39,7 @@ partial class Bridge {
         }
         Panel Page(string title,string desc){
             int i=pages.Count;
-            var b=Btn(this,"   "+title,18,101+i*45,169,()=>Switch(i),false,40);
+            var b=Btn(this,"   "+title,18,101+i*40,169,()=>Switch(i),false,36);
             b.TextAlign=ContentAlignment.MiddleLeft;b.Font=Face(15,true);nav.Add(b);
             var p=Box(this,205,99,711,441,card);pages.Add(p);
             Line(p,title,22,13,420,33,22,Color.White,true);
@@ -66,12 +67,12 @@ partial class Bridge {
             }
             protected override void OnPaint(PaintEventArgs e){
                 int min=MinimumGain(key),w=Width-20;
-                int x=10+(Gain(key)-min)*w/(150-min);
+                int x=10+(Gain(key)-min)*w/(MaxGain(key)-min);
                 var g=e.Graphics;g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
                 using(var dim=new SolidBrush(soft))using(var on=new SolidBrush(Enabled?accent:soft)){
                     g.FillRectangle(dim,10,16,w,5);g.FillRectangle(on,10,16,x-10,5);
                     if(!Enabled)return;
-                    g.FillRectangle(Brushes.White,10+(100-min)*w/(150-min),13,1,11);
+                    if(MaxGain(key)>=100)g.FillRectangle(Brushes.White,10+(100-min)*w/(MaxGain(key)-min),13,1,11);
                     g.FillEllipse(on,x-7,11,14,14);
                 }
                 if(Focused)ControlPaint.DrawFocusRectangle(g,ClientRectangle,Color.White,card);
@@ -81,7 +82,7 @@ partial class Bridge {
             void MoveTo(int x){
                 int min=MinimumGain(key);
                 if(key=="retrigger")SetGain(key,((6+(int)Math.Round((x-10)*12.0/(Width-20)))*100+11)/12);
-                else SetGain(key,min+5*(int)Math.Round((x-10)*(150-min)/(5.0*(Width-20))));
+                else SetGain(key,min+5*(int)Math.Round((x-10)*(MaxGain(key)-min)/(5.0*(Width-20))));
                 Sync();
             }
             protected override void OnMouseDown(MouseEventArgs e){if(e.Button==MouseButtons.Left){Capture=true;Focus();MoveTo(e.X);}}
@@ -116,12 +117,12 @@ partial class Bridge {
         void ExportJournal(){
             if(testing)return;
             try{
-                using(var dialog=new SaveFileDialog{Title="Export recent events",Filter="Text log (*.txt)|*.txt",FileName="GeronimoVest-1.5.1-"+DateTime.Now.ToString("yyyyMMdd-HHmmss")+".txt",RestoreDirectory=true}){
+                using(var dialog=new SaveFileDialog{Title="Export recent events",Filter="Text log (*.txt)|*.txt",FileName="GeronimoVest-1.5.2-"+DateTime.Now.ToString("yyyyMMdd-HHmmss")+".txt",RestoreDirectory=true}){
                     if(dialog.ShowDialog(this)!=DialogResult.OK)return;
                     string[] rows=History();
                     if(rows.Length==0){exportNote.Text="No events yet.";return;}
                     Array.Reverse(rows);
-                    WriteConfig(dialog.FileName,"GeronimoVest 1.5.1   "+DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss zzz")+Environment.NewLine
+                    WriteConfig(dialog.FileName,"GeronimoVest 1.5.2   "+DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss zzz")+Environment.NewLine
                         +"Local time | Source | Event | Result and bridge delay"+Environment.NewLine+String.Join(Environment.NewLine,rows)+Environment.NewLine);
                     exportNote.Text="Exported "+rows.Length+" recent events.";
                 }
@@ -142,11 +143,11 @@ partial class Bridge {
             testing=test||mock;
             if(!testing)LoadStartupSettings();
             saved=CurrentConfig();
-            Text="Geronimo  /  Vest Bridge  1.5.1";BackColor=ink;ForeColor=Color.White;DoubleBuffered=true;
+            Text="Geronimo  /  Vest Bridge  1.5.2";BackColor=ink;ForeColor=Color.White;DoubleBuffered=true;
             AutoScaleMode=AutoScaleMode.None;ClientSize=new Size(938,654);
             FormBorderStyle=FormBorderStyle.FixedSingle;MaximizeBox=false;StartPosition=FormStartPosition.CenterScreen;
             Line(this,"GERONIMO",24,16,177,36,26,Color.White,true);
-            Line(this,"VEST BRIDGE   /   1.5.1",26,50,174,22,12,accent,true);
+            Line(this,"VEST BRIDGE   /   1.5.2",26,50,174,22,12,accent,true);
             status=Line(this,"",226,17,291,30,18,Color.White,true);
             saveState=Line(this,"",227,49,297,22,13,muted);
             Line(this,"MASTER",538,28,70,32,12,muted,true);
@@ -230,7 +231,7 @@ partial class Bridge {
             Box(p,23,291,665,1,soft);
             Btn(p,"Reset to defaults",23,323,209,()=>Profile(3));
             Line(p,"Restore 25% master strength and original controls. Named snapshots remain available.",255,307,431,69,15,muted);
-            Line(p,testing?@"%LOCALAPPDATA%\GeronimoVest\1.5.1":configDir,23,389,664,34,13,muted);
+            Line(p,testing?@"%LOCALAPPDATA%\GeronimoVest\1.5.2":configDir,23,389,664,34,13,muted);
             p=Page("Calibration","Choose the firing hand or use automatic detection. Tests bypass the hand lock.");
             for(int i=0;i<3;i++){
                 string key=handKeys[i];
@@ -245,6 +246,17 @@ partial class Bridge {
             TestSide(p,361,"rifle","L","Left rifle");TestSide(p,530,"rifle","R","Right rifle");
             Row(p,321,"Rear strength","rear",null);
             Line(p,"Start low. Check each shoulder and its matching back panel. If reversed, use Swap sides on Connection. Pistol rear feedback is lighter than rifle feedback.",23,365,665,61,15,muted);
+            p=Page("Equipment","Support uses recent grip input. Reload, slide and bump need the optional game adapter.");
+            Row(p,75,"Support side","support","support");
+            Row(p,118,"Magazine seat","reload","reload");
+            Row(p,161,"Slide or bolt","slide","slide");
+            Row(p,204,"Weapon bump","bump","bump");
+            Line(p,"Support is a share of recoil, up to 65%. Its test simulates a two-hand rifle shot.",23,246,665,28,14,muted);
+            Box(p,23,282,664,1,soft);
+            face=Btn(p,"",23,297,211,()=>faceOn=!faceOn);
+            headInfo=Line(p,"",245,298,225,37,14,accent,true);
+            faceTest=Btn(p,"Test face tap",479,297,209,()=>{if(!testing&&faceOn&&headPresent)Preview("nvg");});
+            Line(p,"Enable per session. A green transition in the foreground game mirror estimates goggles down. Other green scenes can trigger a brief facial pulse.",23,347,664,72,15,muted);
             Line(this,"Tests send real pulses",26,465,172,24,13,amber,true);
             Line(this,"100% = normal\n150% = 1.5× normal",26,493,170,47,14,muted);
             stats=Line(this,"",24,548,887,36,14,muted);
@@ -309,6 +321,9 @@ partial class Bridge {
             flash.Text=flashOn?"Flash assist: On":"Flash assist: Off";
             handling.Text=light?"Handling: Light":"Handling: Full";grip.Text=gripAssist?"Grip assist: On":"Grip assist: Off";
             direction.Text=directional?"Direction: On":"Direction: Off";
+            face.Text=faceOn?"NVG face tap: On":"NVG face tap: Off";
+            headInfo.Text=headPresent?"Head detected":"Head not detected";
+            faceTest.Enabled=faceOn&&headPresent&&detected&&!paused;
             snapMode.Text=stockAssist?"Snap assist: On":"Snap assist: Off";firmMode.Text=firmStock?"Firm stock: On":"Firm stock: Off";
             echo.Text=echoOn?"Hit echo: On":"Hit echo: Off";int index=Array.IndexOf(weaponKeys,weapon);weapons.Text="Weapon: "+weaponLabels[index]+"   ▼";foreach(ToolStripMenuItem item in weaponMenu.Items)item.Checked=item.Text==weaponLabels[index];shots.Text=through?"Front then back":"Front + back";
             launch.Enabled=!game&&!ready&&Now>=launchAfter;
@@ -348,10 +363,10 @@ partial class Bridge {
             ((ToolStripMenuItem)weaponMenu.Items[4]).PerformClick();SetGain("shotgun",145);
             method.Invoke(hands[1],new object[]{EventArgs.Empty});
             foreach(var b in new[]{strictMode,rawMode,dynamicMode,snapMode,firmMode})method.Invoke(b,new object[]{EventArgs.Empty});
-            Check(stockAssist&&firmStock&&handMode=="L"&&strictShots&&rawHandling&&!dynamicBlast);
+            Check(!stockAssist&&!firmStock&&handMode=="L"&&strictShots&&rawHandling&&!dynamicBlast);
             SetGain("retrigger",5);SetGain("rear",85);
             Check(Gain("retrigger")==50);
-            var state1=CaptureSettings();ApplySettings(null);Check(Gain("shotgun")==100 && weapon=="auto");
+            var state1=CaptureSettings();ApplySettings(null);Check(stockAssist&&firmStock&&Gain("shotgun")==100 && weapon=="auto");
             Check(handMode=="auto"&&!strictShots&&!rawHandling&&dynamicBlast&&Gain("rear")==45&&Gain("retrigger")==100);
             ApplySettings(state1);Check(CaptureSettings()==state1&&weapon=="shotgun"&&Gain("shotgun")==145);
             try{ApplySettings(state1.Replace("strength=25","strength=900"));Check(false);}catch(InvalidDataException){}

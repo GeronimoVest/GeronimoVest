@@ -29,7 +29,9 @@ public sealed class Vest : IDisposable
         }
     }
     volatile string device = "connected"; // Connected socket, no device report yet.
-    volatile bool disposed;
+    volatile bool disposed,head;
+    public bool HasHead { get { return Connected && head; } }
+    static readonly Regex headEntry=new Regex(@"(?:^|,)\s*""Head""\s*(?:,|$)",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
     public string Device { get { return Connected ? device : "no vest"; } }
     public bool Connected { get { return !disposed && !reader.IsCompleted && socket.State == WebSocketState.Open; } }
 
@@ -59,8 +61,10 @@ public sealed class Vest : IDisposable
                 if (!msg.EndOfMessage) continue;
                 var status = positions.Match(Encoding.UTF8.GetString(data.GetBuffer(), 0, (int)data.Length));
                 data.SetLength(0);
-                if (status.Success)
+                if (status.Success){
+                    head=headEntry.IsMatch(status.Groups[1].Value);
                     device = vestEntry.IsMatch(status.Groups[1].Value) ? "vest found" : "no vest";
+                }
             }
         }
         catch (WebSocketException) {}
@@ -92,7 +96,21 @@ public sealed class Vest : IDisposable
     }
     public void Pulse(int[] values, int durationMs,int backMs=0)
     {
-        var bytes = new ArraySegment<byte>(Encoding.UTF8.GetBytes(Frame(values, durationMs,backMs)));
+        Send(Frame(values,durationMs,backMs));
+    }
+    public bool FaceTap(int strength){
+        if(!HasHead||Device!="vest found")return false;
+        int level=Math.Min(10,Math.Max(1,strength/4));
+        var s=new StringBuilder(@"{""Submit"":[{""Type"":""frame"",""Key"":""Geronimo_NVG"",""Frame"":{""Position"":""Head"",""DurationMillis"":45,""PathPoints"":[],""DotPoints"":[");
+        for(int i=0;i<6;i++){
+            if(i>0)s.Append(',');
+            s.Append(@"{""index"":").Append(i).Append(@",""intensity"":").Append(level).Append('}');
+        }
+        Send(s.Append("]}}]}").ToString());
+        return true;
+    }
+    void Send(string json){
+        var bytes = new ArraySegment<byte>(Encoding.UTF8.GetBytes(json));
         lock (gate)
         {
             if (!Connected) throw new IOException("Lost bHaptics Player connection.");
@@ -121,4 +139,3 @@ public sealed class Vest : IDisposable
         }
     }
 }
-

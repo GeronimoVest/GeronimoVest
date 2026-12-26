@@ -1,4 +1,4 @@
--- GeronimoVest 1.5.1. Optional read-only gameplay event adapter for UE4SS.
+-- GeronimoVest 1.5.2. Optional read-only gameplay event adapter for UE4SS.
 -- No game object properties are assigned. No access to remote player state is needed.
 local root = os.getenv and os.getenv("LOCALAPPDATA")
 if not root or root == "" then
@@ -161,6 +161,52 @@ local function ours(gun)
     end
     return false
 end
+local lastFire=-1
+local mechanisms={}
+local function receiverSide(id)
+    local left=hands.L and exists(hands.L.gun) and hands.L.gun:GetAddress()==id
+    local right=hands.R and exists(hands.R.gun) and hands.R.gun:GetAddress()==id
+    if left and right then return "U" end
+    if left then return "L" end
+    if right then return "R" end
+end
+-- Sample only receivers in current local grip scans. Dropped weapons lose
+-- history so picking up a loaded weapon cannot be mistaken for insertion.
+local function mechanismsTick()
+    local fresh={}
+    for _,hand in pairs(hands) do
+        local gun=hand.gun
+        if exists(gun) and ours(gun) then
+            local id=gun:GetAddress()
+            if not fresh[id] then
+                local state=mechanisms[id] or {}
+                fresh[id]=state
+                local mag=field(gun,"CurrentMagazine")
+                local addr=exists(mag) and mag:GetAddress() or false
+                if addr and state.mag~=nil and addr~=state.mag then
+                    emit("RELOAD",receiverSide(id),.28)
+                end
+                state.mag=addr
+                -- A sustained rearward stroke outside a fire cycle is a
+                -- proxy for manual operation. Reject brief automatic cycles.
+                local progress=optional(gun,"GetCurrentSlideProgress") or optional(gun,"GetCurrentBoltProgress")
+                if not finite(progress) or progress<0 or progress>1 or
+                    clock-lastFire<.24 or field(gun,"bIsFiring")==true then
+                    state.armed,state.since=false,nil
+                elseif progress<=.18 then
+                    state.armed,state.since=true,nil
+                elseif state.armed and progress>=.60 then
+                    state.since=state.since or clock
+                    if clock-state.since>=.05 then
+                        emit("SLIDE",receiverSide(id),.30)
+                        state.armed=false
+                    end
+                else state.since=nil end
+            end
+        end
+    end
+    mechanisms=fresh
+end
 local function stock()
     -- The engagement delegate is not hookable with RegisterHook. Observe stock
     -- influence on a local receiver only, without writing any of its settings.
@@ -198,6 +244,7 @@ local function tick(self, dt)
     if not valid(pawn) or pawn:GetAddress() ~= actor:GetAddress() then
         pawn,held,engaged,nextSearch,lastReady = actor,nil,false,0,-10
         hands,gripTick={},-1
+        mechanisms={}
     end
     if clock-lastReady >= 5 then lastReady = clock; emit("READY","U",0) end
     if pending and pending.actor ~= actor:GetAddress() then pending = nil end
@@ -210,6 +257,10 @@ local function tick(self, dt)
                 warn("Grip state unavailable for "..side)
             end
         end
+        if not pcall(mechanismsTick) then
+            mechanisms={}
+            warn("Receiver mechanics unavailable")
+        end
     end
     if clock-lastStock >= 0.06 then
         lastStock = clock
@@ -221,7 +272,6 @@ local function installTick() hook(tickPath,tick) end
 installTick()
 hook("/Script/Engine.PlayerController:ClientRestart",function() installTick() end)
 local shots = {Haptic_Fire_Rifle="RIFLE",Haptic_Fire_Pistol="PISTOL",Haptic_Fire_Shotgun="SHOTGUN"}
-local lastFire=-1
 hook("/Script/Engine.PlayerController:PlayHapticEffect",function(self, effect, hand)
     local pc = self:get()
     if not valid(pc) or not pc:IsLocalController() or clock-lastFire<.035 then return end
@@ -248,6 +298,19 @@ local function vectorParam(param)
     local ok, v = pcall(function() return param:get() end)
     if ok then return xyz(v) end
 end
+-- Actor.ReceiveHit requires collision notifications. Accept only a real
+-- impulse against a wall-like surface on a locally held receiver.
+hook("/Script/Engine.Actor:ReceiveHit",function(self,component,other,otherComponent,moved,location,normal,impulse)
+    if clock-gripTick>.06 or not exists(pawn) then return end
+    local gun=self:get()
+    if not exists(gun) then return end
+    local side=receiverSide(gun:GetAddress())
+    if not side or not ours(gun) or not contains(label(other:get()),{"staticmeshactor","bp_wall","bp_door"}) then return end
+    local nx,ny,nz=vectorParam(normal)
+    local x,y,z=vectorParam(impulse)
+    if not nx or not x or math.abs(nz)>.5 or math.abs(nx*nx+ny*ny+nz*nz-1)>.1 or x*x+y*y+z*z<1 then return end
+    emit("BUMP",side,.35)
+end)
 local function sector(actor, location, direction,maxRange)
     local fx,fy = xyz(optional(actor,"GetActorForwardVector"))
     local rx,ry = xyz(optional(actor,"GetActorRightVector"))

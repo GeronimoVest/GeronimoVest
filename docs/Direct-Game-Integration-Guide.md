@@ -1,4 +1,4 @@
-# GeronimoVest 1.5.1 optional game event adapter
+# GeronimoVest 1.5.2 optional game event adapter
 
 This experimental Lua mod listens for Unreal gameplay calls and sends short text records to GeronimoVest on this PC. It does not sample audio. The adapter does not install UE4SS or edit game settings. The callback logic was exercised against simulated game objects in LuaJIT. Real callbacks, multiplayer behavior and physical vest response have not been verified. A hook that registers may never fire in a given build.
 
@@ -6,7 +6,7 @@ This experimental Lua mod listens for Unreal gameplay calls and sends short text
 
 1. Close GERONIMO. Use a game-compatible UE4SS runtime only where mods are allowed. Start with solo play. The [community guide](https://github.com/Krisz223/geronimo-mods/blob/master/MODDING.md) describes the special UE 5.7 setup for GERONIMO. [GerMODimo](https://github.com/Krisz223/germodimo) is a third-party option. Its runtime is separate from this package.
 2. In a compatible setup, copy the entire GeronimoVest folder under adapter into the active UE4SS Mods folder. The resulting path should end in Geronimo/Binaries/Win64/ue4ss/Mods/GeronimoVest/Scripts/main.lua. Preserve any existing version separately first.
-3. Enable GeronimoVest in the mod manager or add a single line containing `GeronimoVest : 1` to the active Mods/mods.txt, preserving all other entries. If using a manager with drag-and-drop installation, use the `GeronimoVest-UE4SS-1.5.1.zip` package if provided instead of copying the mod manually.
+3. Enable GeronimoVest in the mod manager or add a single line containing `GeronimoVest : 1` to the active Mods/mods.txt, preserving all other entries. If using a manager with drag-and-drop installation, use the `GeronimoVest-UE4SS-1.5.2.zip` package if provided instead of copying the mod manually.
 4. Start bHaptics Player, connect your vest, start the GeronimoVest bridge and enter a solo level. A local player tick should produce a READY record about every five seconds of gameplay. READY confirms the adapter is running. Check each event separately.
 5. With the game closed, disable the mod in your manager or change its line to `GeronimoVest : 0`. You may remove only the GeronimoVest mod folder and its event file. Keep any shared runtime and other mods intact.
 
@@ -18,7 +18,7 @@ Open PowerShell after entering a level and run the following command.
 Get-Content -LiteralPath "$env:LOCALAPPDATA\Geronimo\Saved\GeronimoVest.events" -Tail 12 -Wait
 ```
 
-Ctrl+C stops monitoring. Each line contains GRV2, Unix time in seconds, sequence number, event and side. It contains no raw audio. The append-only file may be deleted between sessions. Only a matching event line confirms the corresponding cue was detected. Use the matching 1.5.1 bridge to recognize the new event names.
+Ctrl+C stops monitoring. Each line contains GRV2, Unix time in seconds, sequence number, event and side. It contains no raw audio. The append-only file may be deleted between sessions. Only a matching event line confirms the corresponding cue was detected. Use the matching 1.5.2 bridge to recognize the new event names.
 
 | Event | Source and limitations |
 | --- | --- |
@@ -60,6 +60,19 @@ The adapter checks the [local VR controllers and camera](https://github.com/mord
 
 For developers, run `lua adapter/test.lua` from the parent directory of adapter using a standalone interpreter. It simulates the hooks and replaces file writes with a test buffer. Keep this test outside the game's Mods folder.
 
-## Comparing stock inputs in 1.5.1
+## Comparing stock inputs in 1.5.2
 
 Begin with Snap assist off. Inspect Game stock events when engaging the virtual stock. To compare the optional audio estimate, enable game audio and Snap assist, then repeat the same movements. Audio stock uses Stock side. A game event can supply a side. Both use the same 350 ms repeat filter and Firm stock setting. A filtered duplicate does not identify a second contact. The Lua event format is unchanged.
+
+
+## Equipment events in 1.5.2
+
+Update the Lua folder and bridge together. Check for READY, then verify Game rows in Diagnostics. Audio alone cannot identify these events.
+
+| Event | Detection | Limit |
+| --- | --- | --- |
+| RELOAD | Magazine appears or changes on a held local receiver | Pickup establishes a baseline. Internal magazines may be missed. |
+| SLIDE | Slide or bolt passes 60% for at least 50 ms after neutral | A 240 ms fire lockout suppresses cycling. Fast pulls may be missed. |
+| BUMP | A local gun reports an impulse on a wall-like static surface or door | Requires a collision callback. Clipping alone is invisible. |
+
+Support recoil uses recent OpenXR grip input independently of the adapter. Grip estimates expire after 1.15 seconds without refresh. NVG face tap uses two narrow strips of the foreground mirror and stores no frames. The adapter has no goggles-down hook.

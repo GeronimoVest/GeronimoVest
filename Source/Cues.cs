@@ -8,7 +8,7 @@ public sealed class Cues
     public int BlastThreshold=100;
     public bool StockAssist=false;
     int clackAge, clackHold;
-    double clackHigh;
+    double clackHigh, hardClack;
     int Cutoff {get{return Math.Max(50,Math.Min(150,BlastThreshold));}}
     double low, mid, top, previous, background, priorHigh, olderHigh, priorEnergy;
     int shotHold, blastHold, stockHold, kickHold;
@@ -36,6 +36,8 @@ public sealed class Cues
     public string Push(short[] samples)
     {
         if(samples==null || samples.Length!=480) throw new ArgumentException("Expected 480 samples.");
+        double lastClack=hardClack;
+        hardClack=0;
         double energy=0, bass=0, body=0, bright=0, high=0, edge=0, peak=0;
         foreach(short sample in samples)
         {
@@ -205,17 +207,31 @@ public sealed class Cues
             thud=1; thudBody=0; thudEnergy=energy;
         }
 
-        // Optional shoulder clack. Confirm a short metallic attack with
-        // another treble-rich frame 20-30 ms later. Shots and impacts win.
+        // Optional shoulder clack. Shots and impacts take precedence.
         if(!StockAssist || clackHold>0 || stockHold>0 || shotHold>0 || kickHold>0 || shotMute>0 || opticHold>0)
             clackAge=0;
         else {
+            // A hard contact may have two consecutive bright blocks without
+            // the gap of a soft tap. Require a strong first block, then a
+            // decaying second block with the same narrow spectral profile.
+            bool metallic=energy>.20 && energy<4 && high>.19*energy && high<.30*energy &&
+                bright>.23*energy && bright<.30*energy && body>.055*energy && body<.145*energy &&
+                bass<.14*energy && edge>1.58*high && edge<2.16*high;
+            if(metallic && lastClack>0 && high>.14*lastClack && high<.99*lastClack){
+                clackAge=click=0;
+                clackHold=14;
+                return "stock";
+            }
+            if(metallic && energy>1.0 && body<.12*energy && high>.215*energy &&
+               edge>1.75*high && attack && peak*480>energy*7 && peak*480<energy*24)
+                hardClack=high;
             if(clackAge>0){
                 ++clackAge;
                 if(clackAge>=3 && high>.08*clackHigh && high<.72*clackHigh &&
                    bright>.20*energy && high>.085*energy && high<.30*energy &&
                    body>.045*energy && body<.30*energy && bass<.30*energy &&
                    edge>1.20*high && edge<2.2*high){
+                    hardClack=0;
                     clackAge=click=0;
                     clackHold=14;
                     return "stock";

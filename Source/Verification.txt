@@ -1,51 +1,23 @@
-GeronimoVest 1.5.1  /  Windows x64 verification
-Source baseline 42823dd. Scope: shoulder contact and interrupted sessions.
+GeronimoVest 1.5.2 | Windows x64 | baseline 3fd2e2a
 
-Build and isolated tests
-Visual Studio 2022 x64 native build and .NET Framework rebuild passed.
-Self-test, dashboard smoke, settings round trips including absent new keys,
-eight rendered pages, OpenXR isolated input and process audio tests passed.
-Separate mock sockets passed vest status fragmentation and 16 simultaneous
-sends. The registration harness passed against fake values with its local
-fixture manifest. Five simulated Lua event groups passed.
+The native build, self-test, nine dashboard pages, profile round trip,
+upgrade defaults, isolated OpenXR, process audio and fake registration
+checks passed. The mock Player passed normal, delayed, reconnect, V150,
+GEAR and performance runs. GEAR tested unilateral fire, support grip,
+release, magazine, slide, bump, 140% hits and disabled NVG. Socket tests
+verified Head presence, capped face frame and rejection when absent.
+Six simulated Lua groups passed including local gear and remote rejection.
 
-All five Player harness modes passed. Default and delayed startup retained
-both shoulders and four left chest/back pulses. V150 checked hand selection,
-direct/audio pairing and overlap. REJOIN dropped an offline pistol event
-and accepted a new rifle event scheduled 90 ms after restoration, with no
-extra shoulder sequence. PERF received 60 of 60 synthetic rifle events.
-UDP to mock WebSocket took 0.32 ms median, 0.51 ms p95 and 9.75 ms max
-in one run. This excludes game detection, Bluetooth and the physical vest.
+60 synthetic rifle requests reached the mock socket. Median 0.38 ms,
+p95 0.49 ms and maximum 11.76 ms. This excludes actual game detection,
+Bluetooth and motors. Live game callbacks, headset bindings, vest feel,
+physical latency and facial interface behavior require user testing.
+No real device pulses were sent during these automated checks.
 
-The figures below describe the previous build recording and offline
-classifier replays. They cannot predict physical response speed. No test
-confirmed live SteamVR bindings, real game callbacks, multiplayer operation,
-Bluetooth stability, motor force, or latency on either vest model.
+Independent review, gameplay recording, 652.15 s, 60 frames/s.
 
-Independent review of the supplied gameplay capture against GeronimoVest 1.5.0
+audit.csv pairs loud 5 ms audio transients (16 kHz, RMS >=11000, difference RMS >=3200, at least 100 ms apart) with visible unilateral front+back rifle-shaped markers in the following 130 ms. Display pattern is eight base32 columns, front then back. Of 113 sampled attacks, 100 matched. Median visual offset 81 ms, nearest-rank p95 102 ms, range 60 to 120 ms. At 83-110 s 25/25 matched with median 83 ms. Blasts, incoming shots and other sounds can be in the sample. No claim of shot accuracy or physical motor latency. At 104.97 s the side changed despite apparently similar grip. Nine distinct broad bursts appear at 126.48-129.28 s. At 136.87 s a broad pattern followed a pistol sound. No new display onset between 332.90 s and 368.17 s, without selected loud attacks during that interval. This does not establish a vest disconnect.
 
-The 496.05 s OBS capture is 1920 x 1080 at 60 frames/s. The accompanying Timing-Sample.csv pairs selected high-amplitude audio transients (5 ms, mono 16 kHz, RMS > 11000, difference RMS > 3200, at least 100 ms apart, from 87 s) with the first matching unilateral rifle-shaped indicator within 130 ms. Each pattern is eight base32 digits encoding top-to-bottom lit rows for the four front and four rear display columns. Display side alone does not establish the physical firing hand. Blank matches include blasts, non-player sounds and potential gaps. This is a timing sample, not an accuracy or miss-rate estimate.
+stock.csv counts matches within ±100 ms of 26 candidate metallic landmarks. Each event was tested with ten block offsets 0-9 ms, in 10 ms blocks of the mixed 48 kHz mono capture. Six louder candidates at 85.93, 89.00, 220.92, 226.04, 228.71 and 229.69 s matched 13/60 with assist off, 31/60 with 1.5.1 assist on, 45/60 with the new assist on. The other 20 landmarks remained at 136/200 with assist on. Totals 142/260 off, 167/260 previous on, 181/260 new on. The 228.71 s candidate still missed. Across the whole clip, 27 more stock tags outside selected windows in ten passes could include unrelated handling sounds. All non-stock outputs were identical with assist on. The entire output was identical with assist off. Silence, steady tones (55, 440 and 8000 Hz) and rejection of 479 samples passed. Selected landmarks informed tuning. This is not an independent validation dataset. Mixed audio includes speech and is different from isolated game process capture. Actual in-session settings, physical force and device latency are unverified.
 
-In the 87 to 156 s range segment all 41 selected peaks have a matching indicator, median 68 ms and nearest-rank p95 85 ms. A side change appears at 102.50 s. Across 95 matched peaks of 108 candidates, median 78 ms, p95 102 ms, range 37 to 105 ms. Timing includes game mix, recording and visualizer latency. Video sampling is 16.7 ms and audio bins are 5 ms. No physical motor delay or strength was measured.
-
-Five range transients at 158.31, 158.57, 168.49, 168.71 and 168.90 s have no matched recoil. Shoulder status indicators appear at 169.12 and 169.57 s, consistent with a reconnect but not proof of the reason. Replaying the mixed audio against 1.5.0 Cues at ten 1 ms phases classified 47/50 as shot and 3/50 as blast. The mix differs from live per-process audio. Prioritize fresh cues during recovery, discard stale commands and log presence transitions. The nine-bang sequence shows nine distinct full-panel bursts between 189.53 and 192.33 s when one-frame flicker is grouped. The 410 s reload has a red tint but sampled side strips fail the current bilateral strong-red threshold. Do not infer injury solely from its color or sound.
-
-Optional stock assist | independent replay check
-Original v1.5.0 Cues vs 1.5.1 Cues.StockAssist=true, 48 kHz mono OBS mix, ten offsets 0-9 ms, 10 ms blocks, ±100 ms matching for each selected candidate. The same recording informed detector tuning. These are in-sample landmark checks, not a game accuracy estimate.
-
-Time (s)    baseline / assisted, of 10
-159.925      7 /  8
-161.095      7 /  9
-164.200      0 / 10
-165.490      7 /  9
-166.605     10 / 10
-167.435      7 /  7
-267.920      0 / 10
-269.340      3 / 10
-270.175     10 / 10
-271.030      6 /  6
-286.585     10 / 10
-287.135      0 /  3
-Total       67 /102 of 120
-
-The complete 496.05 s replay produced 503 versus 601 stock events over all offsets, a net 63 extra outside these landmarks. Some could be other handling events or false positives. Non-stock classifier rows were identical, and with assist disabled the whole output matched v1.5.0 byte for byte. Silence, 55/440/8000 Hz steady tones and wrong-size input checks passed with assist enabled. The 15-50 second quiet control yielded no stock tags in either version. No actuator tests were performed.
+Optional green NVG fallback, SHA256 67BC00B464E2DC5BF868CFA7253FDCEEC825D6B5F881CC4CDB092BA127B3E97A. GreenSelfTest and invalid PID rejection passed. Streaming nearest-neighbor BGR replay of 13,043 samples at 20 Hz over the supplied recording produced three candidate onsets, 316.55, 418.70 and 477.20 s. A ten-sample limit for partial transitions removed two earlier detections (389.40 and 526.55 s) during partially green scenes. The first retained onset aligns with the NVG demonstration. The others are color transitions, not proven mechanical toggles. Dark views, foliage, scene changes, focus loss, alternate color palettes and inaccessible game mirrors can cause false or missed detections. No live window polling of gameplay or facial device actuation was tested.

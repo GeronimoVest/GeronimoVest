@@ -1,10 +1,10 @@
-GERONIMO VEST BRIDGE 1.5.1   |   HOW TO LAUNCH
+GERONIMO VEST BRIDGE 1.5.2   |   HOW TO LAUNCH
 
 1. Exit Geronimo and older bridges. Extract the ZIP first. See Installation.txt.
 2. Start bHaptics Player. Pair one TactSuit Pro or X40. Disable Player
    Audio-to-Haptics for comparison. The Player multiplier affects every cue.
 3. Run GeronimoVest.exe. Leave it open. Expect a left shoulder tap then a
-   right tap. Check master strength before testing. Check the imported 1.5.0 settings. Check the saved master
+   right tap. Check master strength before testing. Check the imported 1.5.1 settings. Check the saved master
    level on later launches. Test buttons produce real vest pulses.
 4. Launch Geronimo in SteamVR normally, or click Start Geronimo once.
    OpenXR connection gives three upper-left front/back beats. The longer
@@ -58,7 +58,7 @@ SHOULDER CONTACT CHECK
 In Profiles choose Pro or X40. In Weapons choose Stock side, then try
 Stock tap > Test at low strength. Compare Firm stock off and on. It
 only affects stock taps. Save a snapshot before tuning.
-For a missed click, turn on game audio and Interactions > Snap assist.
+For a missed click, verify game audio and Interactions > Snap assist.
 Raise and lower the rifle five times without firing. Check Diagnostics
 for Audio stock rows. Compare against five reloads and five optic clicks.
 Disable Snap assist if unrelated clicks fire it. An audio estimate cannot
@@ -75,4 +75,26 @@ Delay is elapsed time in the bridge, not physical vest latency. Sent means a
 command was submitted to Player. Filtered gives a reason, including overlap,
 a rapid repeat, a disabled effect or an expired event. A completely missing
 row can mean there was no signal. Check audio, game and adapter status first.
-See docs\GeronimoVest-1.5.1-Review.html for screenshots and test scenes.
+See docs\GeronimoVest-1.5.2-Review.html for screenshots and test scenes.
+
+
+EQUIPMENT CHECK
+Choose your vest profile and check master strength before testing.
+Snap assist and Firm stock start on even after importing an older profile.
+If clicks cause false taps, disable Snap assist in Interactions. Firm stock
+is in Weapons. At 25% master, 140% incoming hit gain sends up to 35.
+
+Fire with one hand, add a support grip, then release it. Check Calibration
+for L/R grip input and Diagnostics for +support. The opposite grip must
+be recent with a firing trigger or both grips. Two active triggers suppress
+the estimate. Holding another object can also register. Set Support side
+to zero to disable. Try its test at 35% before adjusting.
+
+Install the updated optional adapter for magazine, slide and bump events.
+Compare Equipment tests with magazine insertion, a deliberate slide pull
+and weapon contact against a static wall in solo play. Inspect Game rows.
+
+NVG face tap starts off every run. With a connected Head and vest,
+enable it in Equipment and use Test face tap. Wait at least three seconds.
+Keep the game mirror in front, look at a neutral scene and lower night vision.
+Green changes can trigger a false pulse. White phosphor may not register.

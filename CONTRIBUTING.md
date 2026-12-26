@@ -43,3 +43,5 @@ Keep these tests sequential. They share mock ports 49331 and 50883. Run `lua ada
 ## Reconnect check
 
 Run the mock with REJOIN=1 in a separate shell. It removes the vest, sends a pistol event while offline, restores the vest and sends a fresh rifle event 90 ms later. Only the rifle pulse should arrive after startup.
+
+Run the Player harness with GEAR=1 separately for support, release, equipment, damage and disabled NVG cases. GreenSelfTest runs during --self-test. The fake registration test expects a local fixture layer.json manifest.

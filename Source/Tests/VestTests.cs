@@ -55,12 +55,15 @@ class VestTests {
                     Status(stream,1,@"{""extra"":"""+new string('z',10000)+@""",""ConnectedPos");
                     Status(stream,128,@"itions"":[""Head"", ""Vest""]}");
                     Expect(vest,"vest found");
+                    Check(vest.HasHead&&vest.FaceTap(85),"head device");
+                    string head=Read(new BinaryReader(stream),129);
+                    Check(head.Contains("Head")&&head.Contains("intensity\":10")&&!head.Contains("Vest"),"bounded head tap");
                     Status(stream,129,@"{""ConnectedPositions"":[]}");
                     Expect(vest,"no vest");
                     Status(stream,129,@"{""ConnectedPositions"":[""VestFront"",""VestBack""]}");
                     Expect(vest,"vest found");
                     Console.WriteLine("PASS status, no device, 10k fragmented device report, reconnect");
-                    var br=new BinaryReader(stream);
+                    Check(!vest.HasHead&&!vest.FaceTap(25),"missing head");var br=new BinaryReader(stream);
                     var motors=new int[40];
                     motors[0]=20;motors[20]=16;motors[39]=130;
                     var senders=new Task[16];
@@ -82,5 +85,3 @@ class VestTests {
         }finally{listener.Stop();}
     }
 }
-
-

@@ -5,15 +5,20 @@ using System.Collections.Generic;
 using System.Text.RegularExpressions;
 using System.Threading;
 partial class Bridge {
-    static readonly string[] gainKeys={"pistol","smg","rifle","shotgun","precision","suppressed","stock","hit","echo","kick","grab","handling","optic","aim","blast","near","decay","whiz","rapid","pickup","threshold","rear","pressure","rebound","retrigger","bang","flashbang"};
+    static readonly string[] gainKeys={"pistol","smg","rifle","shotgun","precision","suppressed","stock","hit","echo","kick","grab","handling","optic","aim","blast","near","decay","whiz","rapid","pickup","threshold","rear","pressure","rebound","retrigger","bang","flashbang","support","reload","slide","bump"};
     static readonly string[] weaponKeys={"auto","pistol","smg","rifle","shotgun","precision","suppressed"};
     static volatile string weapon="auto";
     static volatile bool directional=true,gripAssist=false;
     static volatile string handMode="auto";
-    static volatile bool stockAssist,firmStock;
+    static volatile bool stockAssist=true,firmStock=true,faceOn,headPresent;
     static volatile bool dynamicBlast=true,strictShots=false,rawHandling=false;
     static int DefaultGain(string k){
         switch(k){
+            case "hit":return 140;
+            case "support":return 35;
+            case "reload":return 45;
+            case "slide":return 40;
+            case "bump":return 50;
             case "pistol":return 70;
             case "smg":return 65;
             case "rear":case "suppressed":return 45;
@@ -32,11 +37,12 @@ partial class Bridge {
         int i=Array.IndexOf(gainKeys,name);
         return i<0?100:Volatile.Read(ref gains[i]);
     }
+    static int MaxGain(string key){return key=="support"?65:150;}
     static void SetGain(string key,int value){
         int i=Array.IndexOf(gainKeys,key);
-        if(i>=0)Volatile.Write(ref gains[i],Math.Max(MinimumGain(key),Math.Min(150,value)));
+        if(i>=0)Volatile.Write(ref gains[i],Math.Max(MinimumGain(key),Math.Min(MaxGain(key),value)));
     }
-    static readonly string configDir=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"GeronimoVest","1.5.1");
+    static readonly string configDir=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"GeronimoVest","1.5.2");
     static readonly string configFile=Path.Combine(configDir,"current.ini");
     static string vestSlot="General";
     static bool ValidSlot(string slot){return slot=="General"||slot=="X40"||slot=="Pro";}
@@ -97,12 +103,12 @@ partial class Bridge {
         string choice=data==null?"auto":d["weapon"],hand=data==null?"auto":d["handMode"];
         if(hand!="auto"&&hand!="L"&&hand!="R")throw new InvalidDataException("Unknown trigger hand.");
         if(Array.IndexOf(weaponKeys,choice)<0)throw new InvalidDataException("Unknown weapon.");
-        bool assist=d.ContainsKey("stockAssist") && number("stockAssist",0,0,1)==1;
-        bool firm=d.ContainsKey("firmStock") && number("firmStock",0,0,1)==1;
+        bool assist=!d.ContainsKey("stockAssist") || number("stockAssist",0,0,1)==1;
+        bool firm=!d.ContainsKey("firmStock") || number("firmStock",0,0,1)==1;
         int level=number("strength",25,10,85);
         bool[] flags={false,true,false,true,false,false,true,true,false,true,false,false};
         for(int i=0;i<flags.Length;i++)flags[i]=number(switchNames[i],flags[i]?1:0,0,1)==1;
-        int[] values=Array.ConvertAll(gainKeys,k=>number("gain."+k,DefaultGain(k),MinimumGain(k),150));
+        int[] values=Array.ConvertAll(gainKeys,k=>!d.ContainsKey("gain."+k) && (k=="reload"||k=="slide"||k=="bump"||k=="support")?DefaultGain(k):number("gain."+k,DefaultGain(k),MinimumGain(k),MaxGain(k)));
         for(int i=0;i<values.Length;i++)Volatile.Write(ref gains[i],values[i]);
         stockAssist=assist;firmStock=firm;weapon=choice;strength=level;flip=flags[0];enabled=flags[1];stockLeft=flags[2];echoOn=flags[3];
         through=flags[4];flashOn=flags[5];light=flags[6];directional=flags[7];gripAssist=flags[8];
@@ -117,18 +123,26 @@ partial class Bridge {
             if(File.Exists(path))File.Replace(tmp,path,null);else File.Move(tmp,path);
         }finally{if(File.Exists(tmp))File.Delete(tmp);}
     }
+    static void UpgradeDefaults(){
+        stockAssist=firmStock=true;
+        if(Gain("hit")==100)SetGain("hit",140);
+    }
     static void LoadStartupSettings(){
         if(settingsLoaded||mock)return;
         settingsLoaded=true;
         try{
-            var previous=Path.Combine(Path.GetDirectoryName(configDir),"1.5.0","current.ini");
+            var previous=Path.Combine(Path.GetDirectoryName(configDir),"1.5.1","current.ini");
+            if(!File.Exists(previous))previous=Path.Combine(Path.GetDirectoryName(configDir),"1.5.0","current.ini");
             if(File.Exists(configFile)||File.Exists(previous)){
                 bool upgrade=!File.Exists(configFile);
                 string data=File.ReadAllText(upgrade?previous:configFile);
                 Match m=Regex.Match(data,@"\Avest=([^\r\n]+)");
                 if(!ValidSlot(m.Groups[1].Value))throw new InvalidDataException("Unknown vest profile.");
                 ApplySettings(data);vestSlot=m.Groups[1].Value;
-                if(upgrade)WriteConfig(configFile,CurrentConfig());
+                if(upgrade){
+                    UpgradeDefaults();
+                    WriteConfig(configFile,CurrentConfig());
+                }
             }else{
                 string legacy=Path.Combine(Path.GetDirectoryName(configDir),"1.4.0","current.ini");
                 if(File.Exists(legacy)){
@@ -145,5 +159,3 @@ partial class Bridge {
         catch(Exception ex){settingsError="Could not load settings. "+ex.Message;}
     }
 }
-
-

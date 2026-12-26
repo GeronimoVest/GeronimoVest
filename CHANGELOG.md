@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.5.2
+
+- **Snap assist and Firm stock default to On** for X40 and Pro. First launch imports your active 1.5.1 configuration and enables both once. You can switch them off afterward.
+- **Two hands.** A support grip can add a softer pulse on the other shoulder for pistol, rifle, SMG and suppressed profiles. Equipment → Support side starts at 35% of recoil and adjusts from 0 to 65%. One-hand pistol and rifle fire remains unilateral without a detected support grip.
+- **Incoming damage.** Hit gain rises from 100% to 140% of master. Custom settings other than 100% carry over. The 85 command cap remains. Damage requires a game HIT or optional Flash assist.
+- **Equipment.** Try magazine seating, slide or bolt pulls and weapon bumps. In-game cues require the updated experimental UE4SS adapter and supported callbacks.
+- **Night vision.** Enable NVG face tap each session to estimate goggles down from a green transition in the foreground game mirror. Requires a vest and facial interface reported as Head. The 45 ms tap is capped at 10. Other green scenes can trigger it.
+
 ## 1.5.1
 
 - **Snap assist** under Interactions listens for an extra two-part metallic click. Use game audio and set Stock side to the shoulder you use. Other handling sounds can trigger it.

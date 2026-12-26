@@ -184,7 +184,7 @@ template<class T> const char *inputEvent(const Action *a,const ActionState<T> *s
     if(!state->active) {
         if(!hand.owner) return nullptr;
         hand={};
-        return trigger ? event[1] : nullptr;
+        return event[1];
     }
     const float value=static_cast<float>(state->current);
     if(!(value>=0 && value<=1)) return nullptr;
@@ -312,5 +312,3 @@ extern "C" __declspec(dllexport) Result xrNegotiateLoaderApiLayerInterface(
     request->create=game ? createInstance : forwardCreate;
     return 0;
 }
-
-

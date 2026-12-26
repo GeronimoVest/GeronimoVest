@@ -63,6 +63,10 @@ partial class Bridge {
                     if(s==1)a[i]=0;
                 }
             }
+        }else if(n=="reload"||n=="slide"||n=="bump"){
+            int q=s==0?p:p*55/100;
+            int start=n=="reload"?(s==0?8:4):n=="slide"?(s==0?4:0):s==0?0:20;
+            a[start+c]=q;a[start+c+1]=q*3/4;
         }else if(Boom(n)){
             if(!dynamicBlast&&(n=="near"||n=="blast"))return Pattern(n,s,side,p);
             int power=n=="near"?60:n=="bang"?75:n=="flashbang"?55:100;
@@ -98,6 +102,10 @@ partial class Bridge {
             if(n=="hit"&&s==2)Array.Clear(a,side.StartsWith("B")?20:0,20);
             if(n=="hit"&&s>=1)for(int i=side.StartsWith("B")?0:20,k=i+20;i<k;i++)a[i]=Scale(a[i],"echo");
         }
+        if(n=="shot"&&e.support&&(e.key=="pistol"||e.key=="rifle"||e.key=="smg"||e.key=="suppressed")){
+            int percent=Math.Min(65,Gain("support"));
+            for(int i=0;i<40;i++)if(a[i]>0 && (i%4<2)==(c==0))a[i^3]=(a[i]*percent+50)/100;
+        }
         return a;
     }
     static string Key(string name){
@@ -113,7 +121,7 @@ partial class Bridge {
             case "near":case "blast":return dynamicBlast?6:5;
             case "bang":case "flashbang":return 2;
             case "struggle":return 3;
-            case "drag":case "kick":return 2;
+            case "reload":case "slide":case "bump":case "drag":case "kick":return 2;
             case "hit":return e.echo?3:1;
             case "shot":return (e.travel&&e.key!="suppressed"&&Gain("rear")>0)||e.key=="shotgun"||e.key=="precision"?2:1;
             default:return 1;
@@ -126,6 +134,9 @@ partial class Bridge {
                 return e.stage==0?45:(e.stage==1?90:e.stage==2?70:50)*Gain("decay")/100;
             case "bang":return e.stage==0?36:48;
             case "flashbang":return e.stage==0?25:35;
+            case "reload":return e.stage==0?48:65;
+            case "slide":return e.stage==0?35:48;
+            case "bump":return e.stage==0?55:40;
             case "kick":return e.stage==0?100:70;
             case "shot":return e.travel&&e.stage==1&&e.key!="shotgun"&&e.key!="precision"?40:e.key=="smg"?40:e.key=="suppressed"?35:e.key=="pistol"?45:e.key=="precision"?105:e.key=="shotgun"?50:70;
             case "hit":return e.echo?(e.stage==0?55:e.stage==1?75:35):130;
@@ -141,14 +152,19 @@ partial class Bridge {
     static void TestResponses(){
         var profiles=new HashSet<string>();
         var tap=new Effect{name="stock",key="stock",side="R"};
+        Check(stockAssist&&firmStock&&Gain("hit")==140);stockAssist=firmStock=false;
         int normal=Shape(tap).Max();
         Check(!stockAssist&&!firmStock);
         firmStock=stockAssist=true;
         Check(Shape(tap).Max()>normal && Shape(tap)[0]==0);
         string enhanced=CaptureSettings();
-        ApplySettings(null);Check(!firmStock&&!stockAssist);
+        ApplySettings(enhanced.Replace("stockAssist=1","stockAssist=0").Replace("firmStock=1","firmStock=0").Replace("gain.hit=140","gain.hit=100"));
+        Check(!stockAssist&&!firmStock&&Gain("hit")==100);
+        UpgradeDefaults();Check(stockAssist&&firmStock&&Gain("hit")==140);
+        SetGain("hit",80);UpgradeDefaults();Check(Gain("hit")==80);
+        ApplySettings(null);Check(firmStock&&stockAssist);
         ApplySettings(enhanced);Check(firmStock&&stockAssist);
-        ApplySettings(enhanced.Replace("stockAssist=1","").Replace("firmStock=1",""));Check(!firmStock&&!stockAssist);
+        ApplySettings(enhanced.Replace("stockAssist=1","").Replace("firmStock=1",""));Check(firmStock&&stockAssist);
         foreach(string key in guns){
             var e=new Effect{name="shot",key=key,side="R"};
             int[] p=Shape(e);
@@ -156,6 +172,15 @@ partial class Bridge {
             profiles.Add(String.Join(",",p)+"/"+Duration(e));
         }
         Check(profiles.Count==6);
+        foreach(string h in new[]{"L","R"})foreach(string k in new[]{"rifle","pistol"})foreach(bool reverse in new[]{true,false}){
+            flip=reverse;
+            int outer=((h=="L")^flip)?0:3;
+            var test=new Effect{name="shot",key=k,side=h,support=true};
+            int[] frame=Shape(test);
+            Check(frame[outer]>frame[outer^3]&&frame[outer^3]>0);
+            SetGain("support",0);Check(Shape(test)[outer^3]==0);SetGain("support",35);
+        }
+        flip=false;
         foreach(string gun in new[]{"pistol","rifle"})foreach(string hand in new[]{"L","R"})
         foreach(bool travel in new[]{true,false}){
             var e=new Effect{name="shot",key=gun,side=hand,travel=travel};
@@ -170,7 +195,7 @@ partial class Bridge {
         x.frame=Shape(x);y.frame=Shape(y);
         var mixed=Composite(new List<Effect>{x,y});
         Check(mixed[0]>=y.frame[0]&&mixed[11]==x.frame[11]&&mixed.Max()<=85);
-        foreach(string name in new[]{"grab","hold","drag","struggle","release","aim","pickup","whiz","kick","blast","near","bang","flashbang","hit","optic","stock"}){
+        foreach(string name in new[]{"reload","slide","bump","grab","hold","drag","struggle","release","aim","pickup","whiz","kick","blast","near","bang","flashbang","hit","optic","stock"}){
             var e=new Effect{name=name,key=Key(name),side="L",echo=true};
             for(int i=0;i<Stages(e);i++){
                 e.stage=i;var frame=Shape(e);
@@ -187,12 +212,12 @@ partial class Bridge {
         string file=Path.GetTempFileName();
         try{
             var reader=new EventLog(file);int hits=0;
-            string[] names={"AIM","PISTOL","GRAB","HOLD","DRAG","STRUGGLE","RELEASE","PICKUP","SMG","RIFLE","SHOTGUN","PRECISION","SUPPRESSED","WHIZ"};
+            string[] names={"RELOAD","SLIDE","BUMP","NVG","AIM","PISTOL","GRAB","HOLD","DRAG","STRUGGLE","RELEASE","PICKUP","SMG","RIFLE","SHOTGUN","PRECISION","SUPPRESSED","WHIZ"};
             long stamp=(DateTime.UtcNow.Ticks-621355968000000000L)/10000000;
             File.AppendAllLines(file,names.Select((name,i)=>"GRV2 "+stamp+" "+i+" "+name+" L"));
             reader.Poll((n,s)=>{Check(n==names[hits++].ToLowerInvariant()&&s=="L");});
             Check(hits==names.Length);
         }finally{File.Delete(file);}
-        Console.WriteLine("PASS  6 weapon signatures, staged effects, grip opt-in and 14 adapter event types");
+        Console.WriteLine("PASS  6 weapon signatures, staged effects, grip opt-in and 18 adapter event types");
     }
 }

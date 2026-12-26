@@ -60,7 +60,7 @@ partial class Bridge {
     }
     static void Check(bool ok) { if(!ok) throw new Exception("Self-test failed"); }
     static void Test() {
-        TestHands();CheckPatterns();TestResponses();strength=45;
+        Check(DamageFlash.GreenSelfTest());TestHands();CheckPatterns();TestResponses();strength=45;
         Check(Parse("GRV1 L 1 0 150",0)); int[] v=Frame(1);
         Check(v.Length==40 && v[0]==45 && v[20]>0 && v[3]==0);
         Check(Parse("GRV1 R 0.25 45 0",10)); Check(Frame(11)[3]==22 && Frame(11)[0]==45);
@@ -209,10 +209,10 @@ partial class Bridge {
                     try{
                         if(!v.Connected)throw new IOException();
                         string status=v.Device;
-                        Presence(status=="vest found");
+                        headPresent=v.HasHead;Presence(status=="vest found");
                         player=detected?"Vest connected":status=="no vest"?"Pair a vest":"Player connected";
                         Assist();Output(v);
-                    }catch{Note("Player","socket","Disconnected",Now);ClearEffects();Presence(false);v.Dispose();v=null;player="Reconnecting";retry=Now+350;}
+                    }catch{Note("Player","socket","Disconnected",Now);ClearEffects();headPresent=false;Presence(false);v.Dispose();v=null;player="Reconnecting";retry=Now+350;}
                 }
                 // Wake immediately on a controller packet while playing. Keep idle polling bounded.
                 if(ready || game)udp.Client.Poll(3000,SelectMode.SelectRead);

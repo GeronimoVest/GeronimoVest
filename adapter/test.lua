@@ -241,3 +241,45 @@ local bangs=count("BANG")
 for i=1,35 do tick() end
 assert(count("BANG")==bangs)
 print("PASS Niagara range, finite coordinates, sectors, fallback, duplicate rejection and observed accents only")
+
+local pull=0
+weapon.GetHoldingCharacter=function() return me end
+weapon.GetCurrentSlideProgress=function() return pull end
+weapon.CurrentMagazine=obj("GunMagazine",201)
+tick()
+assert(count("RELOAD")==0)
+weapon.CurrentMagazine=nil
+tick()
+weapon.CurrentMagazine=obj("GunMagazine",202)
+tick(); tick()
+assert(count("RELOAD")==1)
+local function contact(actor,wall,normal,force)
+    hooks.ReceiveHit(param(actor),nil,param(wall),nil,nil,nil,param(normal),param(force))
+end
+local wall=obj("StaticMeshActor",203)
+local function bump() contact(weapon,wall,v(1,0),v(15,0)) end
+contact(other,wall,v(1,0),v(15,0))
+contact(weapon,other,v(1,0),v(15,0))
+contact(weapon,wall,v(0,0,1),v(0,0,15))
+contact(weapon,wall,v(1,0),v(0,0))
+assert(count("BUMP")==0)
+event(bump,"BUMP R"); bump()
+assert(count("BUMP")==1)
+fired("Pistol",1)
+pull=1
+for i=1,5 do tick() end
+assert(count("SLIDE")==0)
+pull=0; tick(); pull=.8; tick(); pull=0; tick()
+assert(count("SLIDE")==0)
+pull=.85; tick(); tick(); tick()
+assert(count("SLIDE")==1)
+weapon.GetCurrentBoltProgress=weapon.GetCurrentSlideProgress
+weapon.GetCurrentSlideProgress=nil
+pull=0; tick(); pull=.9; tick(); tick(); tick()
+assert(count("SLIDE")==2)
+weapon.GetHoldingCharacter=function()return other end
+tick(); bump()
+weapon.CurrentMagazine=obj("GunMagazine",204)
+tick()
+assert(count("RELOAD")==1 and count("BUMP")==1)
+print("PASS local receiver magazine insertion, slide/bolt hold, shot lockout, wall impulse and remote rejection")

@@ -206,7 +206,7 @@ void testGrip(const Request &r,Handle h,bool recreated) {
     expect("GRV1 GRIP L DOWN");
     analog.active=0;
     sampleFloat(&gripLeft,1,0);
-    expect(nullptr);
+    expect("GRV1 GRIP L UP");
     analog.active=1;
     sampleFloat(&gripLeft,1,1);
     expect("GRV1 GRIP L DOWN");
@@ -356,5 +356,3 @@ int main(int argc,char**) {
     WSACleanup();
     puts("PASS");
 }
-
-

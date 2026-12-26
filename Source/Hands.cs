@@ -19,6 +19,14 @@ partial class Bridge {
     static volatile string route="Awaiting shot";
     static long recoilAt=-10000;
     static bool gl,gr;
+    static long leftGripAt,rightGripAt;
+    static bool Supporting(string side,long t){
+        lock(triggerLock){
+            bool left=gl && t-leftGripAt<=1150, right=gr && t-rightGripAt<=1150;
+            if(lt.Fresh(t)&&rt.Fresh(t))return false;
+            return side=="L"?right&&(left||lt.Recent(t)):side=="R"&&left&&(right||rt.Recent(t));
+        }
+    }
     static void ResetHands(){
         lock(triggerLock){lt=new TriggerState();rt=new TriggerState();gl=gr=false;route="Awaiting shot";}
         Interlocked.Exchange(ref recoilAt,-10000);lastL=lastR=-1000;pending=false;
@@ -30,7 +38,7 @@ partial class Bridge {
         if(!ready||a.Length!=4||(a[2]!="L"&&a[2]!="R")||(a[3]!="DOWN"&&a[3]!="HOLD"&&a[3]!="UP"))return trigger;
         lock(triggerLock){
             if(trigger)(a[2]=="L"?lt:rt).Set(a[3],Now);
-            else if(a[2]=="L")gl=a[3]!="UP";else gr=a[3]!="UP";
+            else if(a[2]=="L"){gl=a[3]!="UP";leftGripAt=Now;}else{gr=a[3]!="UP";rightGripAt=Now;}
         }
         if(trigger&&a[3]!="HOLD")Note("OpenXR","Trigger "+a[2],a[3],Now);
         return trigger;
@@ -57,7 +65,7 @@ partial class Bridge {
     static string HandStatus(){
         lock(triggerLock){
             long t=Now;
-            return "Trigger "+(lt.Fresh(t)?"L":"-")+(rt.Fresh(t)?"R":"-")+"   Grip "+(gl?"L":"-")+(gr?"R":"-")+"   "+route+"   "+weapon;
+            return "Trigger "+(lt.Fresh(t)?"L":"-")+(rt.Fresh(t)?"R":"-")+"   Grip "+(gl&&t-leftGripAt<=1150?"L":"-")+(gr&&t-rightGripAt<=1150?"R":"-")+"   "+route+"   "+weapon;
         }
     }
     static bool AcceptAudioShot(){
@@ -74,6 +82,7 @@ partial class Bridge {
             ReadHand("GRV1 GRIP "+other+" DOWN");
             Check(ActiveHand(Now)=="U");
             ReadHand("GRV1 TRIGGER "+h+" DOWN");
+            Check(Supporting(h,Now)&&!Supporting(other,Now)&&!Supporting(h,Now+1200));
             Check(ResolveHand(other,"Game")==h && ResolveHand("U","Audio")==h);
             ReadHand("GRV1 TRIGGER "+h+" HOLD");
             Check(ActiveHand(Now+330)=="U");
