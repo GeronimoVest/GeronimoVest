@@ -1,0 +1,198 @@
+-- Run from parent of adapter/ with a standalone Lua interpreter. No real event file.
+local hooks, lines = {}, {}
+function RegisterHook(k,f) hooks[k:match(":(.+)$")] = f; return 1,2 end
+local function param(o) return {get=function()return o end} end
+local function asset(n) return {IsValid=function()return true end,GetFName=function()return {ToString=function()return n end} end} end
+local function player(isLocal)
+    local p=asset("")
+    p.GetFullName=function() return "BP_PlayerCharacter_C" end
+    p.IsLocallyControlled=function()return isLocal end
+    p.IsPlayerControlled=function()return true end
+    p.IsLocalController=p.IsLocallyControlled
+    p.GetAddress=function()return isLocal and 1 or 2 end
+    p.K2_GetActorLocation=function()return {X=0,Y=0,Z=0} end
+    p.GetActorForwardVector=function()return {X=1,Y=0,Z=0} end
+    p.GetActorRightVector=function()return {X=0,Y=1,Z=0} end
+    return p
+end
+local me,other=player(true),player(false)
+local gs,gun=asset(""),asset("")
+gs.bUseVirtualStock=true
+gs.VirtualStockSettings={StockLerpValue=0}
+gun.GetHoldingCharacter=function()return me end
+gun.GetGSGun=function()return gs end
+function FindAllOf(n) assert(n=="GunReceiver"); return {gun} end
+os.getenv=function() return "TEST" end
+io.open=function(path,mode)
+    assert(path=="TEST/Geronimo/Saved/GeronimoVest.events" and mode=="ab")
+    return {write=function(_,s)table.insert(lines,s);return true end, close=function()return true end}
+end
+dofile("adapter/GeronimoVest/Scripts/main.lua")
+local function tick() hooks.ReceiveTick(param(me),param(0.1)) end
+hooks.ReceiveTick(param(other),param(0.1))
+assert(#lines==0)
+tick()
+hooks.PlayHapticEffect(param(other),param(asset("Haptic_Fire_Rifle")),param(0))
+hooks.PlayHapticEffect(param(me),param(asset("Haptic_GripGeneral")),param(0))
+assert(#lines==1)
+hooks.PlayHapticEffect(param(me),param(asset("Haptic_Fire_Rifle")),param(1))
+hooks.ReceiveAnyDamage(param(other),param(42))
+hooks.ReceivePointDamage(param(me),param(10))
+hooks.ReceiveAnyDamage(param(me),param(10))
+hooks.PlayAnimMontage(param(me),param(asset("Fists_Kick_Front_L_Montage")))
+local function blast(d) hooks.SpawnSystemAtLocation(nil,nil,param(asset("NS_Explosion_Small_9bang")),param({X=d,Y=0,Z=0})) end
+blast(1201)
+assert(#lines==4)
+blast(1100)
+gs.VirtualStockSettings.StockLerpValue=1
+tick();tick();tick()
+hooks.ReceiveRadialDamage(param(me),param(42))
+for i=1,50 do tick() end
+local expect={"READY U","RIFLE R","HIT U","KICK L","NEAR U","STOCK U","BLAST U","READY U"}
+assert(#lines==#expect,"event count "..#lines)
+for i,k in ipairs(expect) do assert(lines[i]:match("^GRV2 %d+ "..i.." "..k.."\n$"),lines[i]) end
+print("PASS adapter event types, local-only filters, suppression, distance, stock edge and heartbeat")
+local function v(x,y,z) return {X=x,Y=y,Z=z or 0} end
+local function point(actor,loc,dir,damage)
+    hooks.ReceivePointDamage(param(actor),param(damage or 15),param(nil),param(loc),param(nil),param(nil),param(nil),param(dir))
+end
+local function any() hooks.ReceiveAnyDamage(param(me),param(15)) end
+local function radial(actor) hooks.ReceiveRadialDamage(param(actor),param(15)) end
+local function check(n,k)
+    assert(#lines==n+1 and lines[#lines]:match(" "..k.."\n$"),"Expected "..k.." after "..n.." got "..#lines.." "..lines[#lines])
+end
+me.K2_GetActorLocation=function()return v(40,60,100) end
+local backup
+function ExecuteWithDelay(ms,fn) assert(ms==40); backup=fn end
+function ExecuteInGameThread(fn) fn() end
+for _,test in ipairs({
+    {v(59,60,140),"F"}, {v(20,60,125),"B"},
+    {v(60,40,88),"FL"}, {v(60,80,110),"FR"}, {v(20,40,90),"BL"}, {v(20,80,80),"BR"},
+    {v(40,60),"U"}, {v(40,76),"U"}, {v(1e12,80),"U"}, {v(0/0,80),"U"},
+    {v(40,60),"BR",v(-.8,.6)}, {nil,"FL",v(.8,-.6)},
+    {nil,"U",v(0,0,1)}, {nil,"U",v(1,1)}, {v(60,60),"F",v(-1,0)}
+}) do
+    tick()
+    local n=#lines
+    any()
+    assert(#lines==n)
+    point(me,test[1],test[3])
+    any()
+    backup()
+    tick()
+    check(n,"HIT "..test[2])
+end
+me.GetActorForwardVector=function()return v(0,1) end
+me.GetActorRightVector=function()return v(-1,0) end
+local n=#lines
+point(me,v(60,80))
+check(n,"HIT FL")
+tick()
+me.GetActorRightVector=nil
+point(me,v(60,80))
+check(n+1,"HIT U")
+tick()
+n=#lines
+point(other,v(60,80)); point(me,v(60,80),nil,0); radial(other); tick()
+assert(#lines==n)
+any();radial(me);any();backup();tick()
+check(n,"BLAST U")
+any();tick();backup()
+check(n+1,"HIT U")
+tick()
+any();backup();tick()
+check(n+2,"HIT U")
+tick()
+radial(me);any();tick()
+check(n+3,"BLAST U")
+print("PASS hit sectors, rotated pawn, missing and invalid vectors, generic fallback, point and radial deduplication in either order")
+
+-- Simulate the two replicated grip arrays and locally controlled VR camera.
+local function array(data)
+    return {ForEach=function(self,f) for i,entry in ipairs(data) do f(i,param(entry)) end end}
+end
+local function obj(label,id)
+    local o=asset(label)
+    o.GetFullName=function() return label end
+    o.GetAddress=function() return id end
+    return o
+end
+local function fired(kind,hand)
+    hooks.PlayHapticEffect(param(me),param(asset("Haptic_Fire_"..kind)),param(hand or 1))
+end
+local function event(fn,kind)
+    local before=#lines; fn(); check(before,kind)
+end
+local function count(kind)
+    local result=0
+    for _,s in ipairs(lines) do if s:match(" "..kind.." [LRU]+\n$") then result=result+1 end end
+    return result
+end
+local entries={}
+local controller=asset("GripMotionControllerComponent")
+controller.GrippedObjects=array(entries)
+controller.LocallyGrippedObjects=array(entries)
+me.LeftMotionController=controller
+local captive=obj("BP_ShoulderGrabPoint_C",100)
+entries[1]={GrippedObject=captive,GripDistance=0}
+other.LeftMotionController=controller
+n=#lines
+hooks.ReceiveTick(param(other),param(.10))
+assert(#lines==n)
+tick()
+assert(count("GRAB")==1)
+for _=1,5 do tick() end
+assert(count("HOLD")==1)
+me.GetVelocity=function() return v(45,10) end
+for _=1,8 do tick() end
+assert(count("DRAG")==1)
+entries[1].GripDistance=12
+event(tick,"STRUGGLE L")
+tick();tick()
+entries[1]=nil
+event(tick,"RELEASE L")
+tick()
+local component=obj("GripComponent",101)
+component.GetOwner=function() return obj("BP_AICharacter_HVT_C",102) end
+entries[1]={GrippedObject=component}
+event(tick,"GRAB L")
+entries[1]=nil
+event(tick,"RELEASE L")
+local weapon=obj("GunReceiver",103)
+weapon.GunAudioDataAsset=obj("DA_GunSFX_MP5",104)
+weapon.K2_GetActorLocation=function()return v(40,0,100) end
+weapon.GetActorForwardVector=function()return v(1,0) end
+entries[1]={GrippedObject=weapon}
+event(tick,"PICKUP L")
+local camera=asset("Camera")
+camera.K2_GetComponentLocation=function()return v(0,0,100) end
+camera.GetForwardVector=function()return v(1,0) end
+me.VRReplicatedCamera=camera
+event(tick,"AIM L")
+tick();tick()
+assert(count("AIM")==1)
+event(function() fired("Rifle",0) end,"SMG L")
+tick()
+weapon.GunAudioDataAsset=obj("DA_KAC_M110SASS",105)
+event(function() fired("Rifle",0) end,"PRECISION L")
+tick()
+weapon.MuzzlePtr=asset("Muzzle")
+weapon.MuzzlePtr.bIsSuppressor=true
+event(function() fired("Rifle",0) end,"SUPPRESSED L")
+tick()
+event(function() fired("Pistol") end,"PISTOL R")
+tick()
+event(function() fired("Shotgun") end,"SHOTGUN R")
+tick()
+me.GetActorForwardVector=function()return v(1,0) end
+me.GetActorRightVector=function()return v(0,1) end
+local function fly(x)
+    hooks.PlaySoundAtLocation(nil,nil,param(asset("outdoor_supersonic_bulletby_whizz_01")),param(v(x,160,100)))
+end
+n=#lines
+fly(900)
+hooks.PlaySoundAtLocation(nil,nil,param(asset("Other")),param(v(120,160,100)))
+assert(#lines==n)
+fly(140); fly(140)
+check(n,"WHIZ FR")
+print("PASS shoulder and HVT grip lifecycle, movement, displacement, release, gear, aim, weapon families, flyby range, direction and deduplication")

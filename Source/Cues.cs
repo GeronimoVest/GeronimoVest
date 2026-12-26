@@ -1,0 +1,213 @@
+using System;
+
+// Experimental sound cues. Push accepts 10 ms of mono PCM at 48 kHz.
+// A transient must be followed by the expected frequency changes.
+// Thresholds mostly compare ratios of energy to reduce volume dependence.
+public sealed class Cues
+{
+    public int BlastThreshold=100;
+    int Cutoff {get{return Math.Max(50,Math.Min(150,BlastThreshold));}}
+    double low, mid, top, previous, background, priorHigh, olderHigh, priorEnergy;
+    int shotHold, blastHold, stockHold, kickHold;
+    int rumble, crack, click, thud;
+    double rumbleHigh, rumbleBass, rumbleEnergy, initial, crackEnergy, clickHigh, clickMin, thudEnergy;
+    int thudBody, opticHold, bassRun, bassAge; double opticPeak;
+    int filteredCrack;
+    double filteredEnergy, ridgeEnergy;
+    int denseFrames;
+    string Explosion(double total)
+    {
+        bassAge=bassRun=filteredCrack=crack=click=thud=thudBody=rumble=0;
+        blastHold=96;stockHold=kickHold=34;
+        // Cue level only. The mix cannot identify actual distance or damage.
+        return total>=Cutoff ? "blast" : "near";
+    }
+    public string Push(short[] samples)
+    {
+        if(samples==null || samples.Length!=480) throw new ArgumentException("Expected 480 samples.");
+        double energy=0, bass=0, body=0, bright=0, high=0, edge=0, peak=0;
+        foreach(short sample in samples)
+        {
+            double x=sample/32768.0;
+            low+=.014*(x-low);
+            mid+=.12*(x-mid);
+            top+=.45*(x-top);
+            double b=mid-low, c=top-mid, d=x-top, e=x-previous;
+            previous=x;
+            energy+=x*x;
+            bass+=low*low;
+            body+=b*b;
+            bright+=c*c;
+            high+=d*d;
+            edge+=e*e;
+            peak=Math.Max(peak,x*x);
+        }
+        if(shotHold>0) --shotHold;
+        if(blastHold>0) --blastHold;
+        if(stockHold>0) --stockHold;
+        if(kickHold>0) --kickHold;
+        double last=priorEnergy;
+        background+=.12*(last-background);
+        double noise=Math.Min(priorHigh,olderHigh);
+        bool attack=high>3*noise;
+        olderHigh=priorHigh;
+        priorHigh=high;
+        priorEnergy=energy;
+
+        // Confirm a short, bright mechanical click by its decay.
+        if(opticHold>0)--opticHold;
+        if(opticPeak>0){
+            double candidate=opticPeak;opticPeak=0;
+            if(energy<candidate*.20 && shotHold==0 && kickHold==0){
+                opticHold=15;click=0;return "optic";
+            }
+        }
+        if(opticHold==0 && stockHold==0 && shotHold==0 && energy>.002 && energy<10 &&
+            energy>background*4 && body<.09*energy && high>.19*energy && high<.48*energy &&
+            bright>.11*energy && bright<.36*energy && peak*480>energy*6 && edge>1.55*high)
+            opticPeak=energy;
+
+        // A nearby blast can start with a sharp transient that resembles a kick.
+        // Count the sustained low-frequency ridge even if its first frame clips.
+        if(blastHold==0 && shotHold==0 && kickHold==0 && energy>.65 && energy>background*10 &&
+            body>.19*energy && bass>.023*energy && high<.040*energy && bright>.009*energy &&
+            bassAge==0){bassAge=11;bassRun=denseFrames=0;ridgeEnergy=0;}
+        if(bassAge==0)bassRun=0;
+        if(bassAge>0){
+            --bassAge;
+            if(energy>.4 && bass>.14*energy && high<.055*energy && body>.085*energy &&
+                high>.0008*energy && edge<2.48*high){
+                bassRun++;ridgeEnergy+=energy;
+                if(body>.25*energy && high<.016*energy)denseFrames++;
+            }
+            if(bassRun>=6 && denseFrames>=3 && ridgeEnergy>.09*Cutoff && energy>.04*ridgeEnergy &&
+                bass>.14*energy && high>.006*energy && edge>1.48*high && edge<2.48*high &&
+                blastHold==0 && kickHold==0 && shotHold==0)
+                return Explosion(ridgeEnergy);
+        }
+        // Sustained bass and lower mids with a noisy attack, unlike a pure tone.
+        if(rumble==0 && shotHold==0 && kickHold==0 && blastHold==0 && energy>.15 && energy>10*background &&
+            bass>.08*energy && body>.17*energy && bright>.009*energy && high<.025*energy)
+        {
+            rumble=1;
+            initial=energy; rumbleHigh=high; rumbleBass=bass; rumbleEnergy=energy;
+        }
+        else if(rumble>0)
+        {
+            rumbleHigh+=high; rumbleBass+=bass; rumbleEnergy+=energy;
+            if(energy<initial*.15 || bass<.12*energy || high>.065*energy || body<.08*energy)
+                rumble=0;
+            else if(++rumble==6)
+            {
+                rumble=0;
+                if(rumbleHigh>=.005*rumbleEnergy && rumbleBass>=.275*rumbleEnergy && high>=.008*energy &&
+                    edge>1.48*high && edge<2.48*high && rumbleEnergy>=.08*Cutoff)
+                    return Explosion(rumbleEnergy);
+            }
+        }
+
+        // A compressed or partially occluded shot has a duller edge than
+        // the original muzzle crack. Require a sharp change in treble and
+        // broadband energy followed by a bass bloom within two frames.
+        if(filteredCrack>0){
+            --filteredCrack;
+            if(shotHold==0 && !(thud>0 && body>.34*energy && high<.035*energy) && energy>.35*filteredEnergy && bass>.185*energy &&
+                body>.12*energy && high>.013*energy && high<.062*energy && edge>1.45*high){
+                filteredCrack=crack=click=thud=thudBody=rumble=0;
+                shotHold=8; stockHold=kickHold=13;
+                return "shot";
+            }
+        }
+        if(shotHold==0 && blastHold<71 && energy>.45 && energy>1.55*background &&
+            high>4*noise && high>.035*energy && high<.14*energy && bright>.085*energy &&
+            body>.13*energy && body<.52*energy && bass<.43*energy &&
+            edge>1.36*high && edge<2.12*high){
+            filteredCrack=2;filteredEnergy=energy;
+        }
+
+        // Muzzle crack followed by bass bloom within 40 ms. This rejects many
+        // loud key clicks, voices and impacts with little low-frequency energy.
+        if(crack>0)
+        {
+            --crack;
+            if(thudBody==0 && !(thud>0 && body>.35*energy && high<.034*energy) &&
+                bass>.23*energy && energy>.38*crackEnergy && high<.052*energy && high>.006*energy && edge>2.04*high && body<.45*energy)
+            {
+                shotHold=7;
+                stockHold=kickHold=13;
+                crack=click=thud=rumble=0;
+                return "shot";
+            }
+        }
+        if(shotHold==0 && blastHold<71 && energy>.12 && body>.14*energy &&
+            body<.51*energy && bright>.082*energy && high>.049*energy &&
+            high<.21*energy && edge>1.96*high && bass<.18*energy &&
+            ((attack && energy>background*1.30) || (stockHold>0 && energy>background*.9)))
+        {
+            crack=4;
+            crackEnergy=energy;
+        }
+
+        // A door strike begins with a click, swells in the low mids and decays into bass.
+        if(thud>0)
+        {
+            ++thud;
+            if(thud<=7 && body>.26*energy && high<.048*energy && energy>.75*thudEnergy && edge<2.06*high)
+                ++thudBody;
+            // Two dense low-mid frames immediately after the strike allow
+            // early feedback without waiting for the long bass tail.
+            bool solid=thud<=5 && body>.37*energy && bass>.125*energy &&
+                high<.019*energy && edge>.92*high && edge<1.76*high && energy>3*thudEnergy;
+            bool tail=thud>=5 && bass>.39*energy && high<.006*energy &&
+                energy>2.15*thudEnergy && energy<70*thudEnergy;
+            if(bassRun<4 && energy<140*thudEnergy && thudBody>=2 && energy>.024 && (solid || tail))
+            {
+                kickHold=24;
+                stockHold=25;
+                rumble=click=crack=thud=thudBody=0;
+                return "kick";
+            }
+            if(thud>=10) thud=thudBody=0;
+        }
+        if((thud==0 || (thud==2 && energy>3*thudEnergy)) && kickHold==0 && energy>.004 && (energy>background*4 || (energy>background*.72 && high>32*noise)) &&
+            body>.11*energy && (body>.20*energy || bass>.02*energy) && bass<.38*energy && high>.047*energy && high<.26*energy && edge>1.9*high && attack)
+        {
+            thud=1; thudBody=0; thudEnergy=energy;
+        }
+
+        // Mechanical stock tap: brief midrange click, sharp decay and a
+        // quieter return click or fading tail 40-60 ms later.
+        if(click>0)
+        {
+            ++click;
+            if(click<=4) clickMin=Math.Min(clickMin,high);
+            if((click>=5 && clickMin<.10*clickHigh && high>.10*clickHigh &&
+                high<.60*clickHigh && high>3*clickMin && bright>.075*energy) ||
+                (click==6 && clickMin>.06*clickHigh && high<.04*clickHigh))
+            {
+                stockHold=14;
+                click=0;
+                return "stock";
+            }
+            if(click>=7) click=0;
+        }
+        if(stockHold==0 && energy>.0018 && energy<2 && energy>1.1*last &&
+            body>.10*energy && body<.34*energy && bright>.14*energy && bright<.36*energy &&
+            high>.08*energy && high<.245*energy && peak*480>energy*7 &&
+            edge>1.30*high && edge<1.9*high && attack && (click==0 || high>clickHigh))
+        {
+            click=1;
+            clickHigh=clickMin=high;
+        }
+        return null;
+    }
+}
+
+
+
+
+
+
+
+
+

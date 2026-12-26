@@ -1,0 +1,245 @@
+using System.Drawing;
+using System.Windows.Forms;
+using System;
+using System.Diagnostics;
+using System.Globalization;
+using System.IO;
+using System.Net;
+using System.Net.Sockets;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Linq;
+
+partial class Bridge {
+    static int length=68;
+    static string home = AppDomain.CurrentDomain.BaseDirectory;
+    static string layers = Path.Combine(home,"OpenXR");
+    static volatile int strength = 25;
+    static volatile bool flip, paused, ready;
+    static long events, sends;
+    static Stopwatch clock = Stopwatch.StartNew();
+    static long Now { get { return clock.ElapsedMilliseconds; } }
+    static long lastL=-1000,lastR=-1000;
+    static int left,right;
+    static volatile string notice="Waiting for Geronimo";
+    static void Put(int[] v,int row,int col,int amount,bool isLeft) {
+        int c = (isLeft ^ flip) ? col : 3-col;
+        int f = row*4+c, b=20+row*4+c;
+        v[f]=Math.Max(v[f],amount);
+        v[b]=Math.Max(v[b],amount*72/100);
+    }
+    static int[] Mix(int l,int r) {
+        int[] v=new int[40];
+        foreach(bool side in new[]{true,false}) {
+            int p=side?l:r;
+            Put(v,0,0,p,side); Put(v,0,1,p*68/100,side);
+            Put(v,1,0,p*74/100,side); Put(v,1,1,p*45/100,side);
+            if(p>=25) Put(v,2,0,p*32/100,side);
+        }
+        return v;
+    }
+    static bool Parse(string msg,long t) {
+        string[] a=msg.Split(' ');
+        float amp,ms,hz;
+        if(a.Length!=5 || a[0]!="GRV1" || (a[1]!="L" && a[1]!="R" && a[1]!="U") ||
+          !Number(a[2],out amp) || !Number(a[3],out ms) || !Number(a[4],out hz) ||
+          amp<=0 || amp>1 || ms<0 || hz<0) return false;
+        int p=(int)Math.Round(strength*Math.Sqrt(amp)*(a[1]=="U"?0.72:1.0));
+        if(a[1]!="R"){left=Math.Max(t-lastL<35?left:0,p);lastL=t;}
+        if(a[1]!="L"){right=Math.Max(t-lastR<35?right:0,p);lastR=t;}
+        length=ms==0?65:(int)Math.Min(145,Math.Max(55,ms));
+        events++;
+        return true;
+    }
+    static bool Number(string s,out float f) {
+        return float.TryParse(s,NumberStyles.Float,CultureInfo.InvariantCulture,out f) && !float.IsInfinity(f) && !float.IsNaN(f);
+    }
+    static int[] Frame(long t) {
+        return Mix(t-lastL<42?left:0,t-lastR<42?right:0);
+    }
+    static void Check(bool ok) { if(!ok) throw new Exception("Self-test failed"); }
+    static void Test() {
+        CheckPatterns();TestResponses();strength=45;
+        Check(Parse("GRV1 L 1 0 150",0)); int[] v=Frame(1);
+        Check(v.Length==40 && v[0]==45 && v[20]>0 && v[3]==0);
+        Check(Parse("GRV1 R 0.25 45 0",10)); Check(Frame(11)[3]==22 && Frame(11)[0]==45);
+        Check(Frame(60).Max()==0);
+        Check(Parse("GRV1 U 1 100 0",90) && Frame(90)[0]==Frame(90)[3]);
+        foreach(string s in new[]{"GRV1 X 1 0 0","GRV1 R NaN 0 0","GRV1 R 2 0 0","junk","GRV1 L -1 1 1"}) Check(!Parse(s,99));
+        flip=true;Check(Mix(45,0)[3]==45);
+        Console.WriteLine("PASS  Input validation, stereo mixing, shoulder mapping, expiry, swap");
+    }
+    static volatile bool echoOn=true,through,light=true,flashOn; static volatile bool stop,enabled=true,stockLeft,live,game;
+    static volatile string player="Connecting",sound="Off",activity="No pulses yet";
+    
+    static int sequence,beats;
+    static long lastHandling=-500; static long due,beatAt,lastEnd=-100000,next;
+    static volatile bool detected; static bool pending;
+    static string manifest=Path.Combine(layers,"GeronimoLayer.json");
+    static bool mock;
+    static volatile string failure;
+    [STAThread]
+    static int Main(string[] args) {
+        try {
+            if(args.Contains("--self-test")){Test();return 0;}
+            if(args.Contains("--check")){using(var v=new Vest()){Thread.Sleep(850);Console.WriteLine(v.Device);return v.Connected?0:1;}}
+            if(args.Contains("--smoke"))return Smoke();
+            mock=args.Contains("--mock");
+            if(!File.Exists(Path.Combine(layers,"GeronimoLayer.dll")) || !File.Exists(manifest))throw new IOException("Extract the complete ZIP, including the OpenXR folder.");
+            Application.EnableVisualStyles();
+            Application.SetCompatibleTextRenderingDefault(false);
+            using(var udp=new UdpClient(AddressFamily.InterNetwork)){
+                udp.ExclusiveAddressUse=true;
+                udp.Client.Bind(new IPEndPoint(IPAddress.Loopback,mock?49331:49330));
+                using(var registration=mock?null:new Registration(manifest)){
+                    if(!mock)LoadStartupSettings();Thread worker=new Thread(()=>Run(udp));
+                    worker.IsBackground=true;worker.Start();
+                    if(!mock)new Thread(ObserveFlash){IsBackground=true}.Start();
+                    try{
+                        if(mock){while(!stop && Now<12000)Thread.Sleep(20);}
+                        else using(var form=new Dashboard())Application.Run(form);
+                    } finally {stop=true;worker.Join(3200);if(capture!=null)capture.Join(1300);}
+                }
+            }
+            return 0;
+        }catch(Exception e){
+            if(mock || args.Length>0){Console.Error.WriteLine(e);return 1;}
+            MessageBox.Show(e is SocketException?"Another copy may already be waiting for Geronimo. Close it and retry.":e.Message,"Geronimo Vest",MessageBoxButtons.OK,MessageBoxIcon.Error);
+            return 1;
+        }
+    }
+    static void Input(string s) {
+        if(mock && s.StartsWith("TEST ")){
+            if(s=="TEST grip"){gripAssist=true;return;}if(s.StartsWith("TEST direct ")){ReceiveDirect(s.Substring(12),"L");return;}if(s=="TEST full"){light=false;return;}QueueCue(s.Substring(5),"U","Audio");return;
+        }
+        if(Grip(s))return; if(s=="GRV1 READY"){
+            if(!ready && Now-lastEnd>5000){beats=0;beatAt=0;}
+            ready=true;notice="OpenXR connected";
+        } else if(s=="GRV1 END"){
+            lastEnd=Now;ClearEffects();ready=live=pending=false;notice="Waiting for Geronimo";
+        } else if(s=="GRV1 LIVE" && ready){live=true;notice="VR session ready";}
+        else if(ready && Parse(s,Now))pending=true;
+    }
+    static int[] Heart(){
+        var v=new int[40];int p=Math.Min(45,strength);
+        Put(v,0,0,p*3/4,true);Put(v,0,1,p,true);
+        Put(v,1,0,p*3/4,true);Put(v,1,1,p,true);return v;
+    }
+    static void Emit(Vest v,int[] frame,int ms,string name,int gap) {
+        v.Pulse(frame,ms);Interlocked.Increment(ref sends);
+        if(sequence<2||name.StartsWith("Heartbeat")||name=="VR ready")Note("Connection",name,"Sent",Now);activity=name;next=Now+gap;
+    }
+    static void Output(Vest v) {
+        if(!detected || paused){ClearEffects();return;}if(Now<next)return;
+        if(sequence<2){
+            if(Now<due)return;
+            int p=Math.Min(45,strength);
+            Emit(v,sequence==0?Mix(p,0):Mix(0,p),175,sequence==0?"Left shoulder":"Right shoulder",350);
+            sequence++;due=Now+450;return;
+        }
+        if(ready && (beats<3 || (beats==3 && live))){
+            if(Now<beatAt)return;
+            Emit(v,Heart(),beats==3?185:105,beats==3?"VR ready":"Heartbeat "+(beats+1),beats==3?220:165);
+            beats++;beatAt=Now+(beats==3?680:380);return;
+        }
+        if(Effects(v))return;
+        if(pending){
+            pending=false;int[] frame=Frame(Now);
+            if(frame.Max()>0){
+                if(light){
+                    if(Now-lastHandling<110){Note("OpenXR","rumble","Filtered: light handling",Now);return;}
+                    for(int k=0;k<40;k++)frame[k]=frame[k]*65/100;
+                    lastHandling=Now;
+                }
+                for(int i=0;i<40;i++)frame[i]=Scale(frame[i],"handling");if(frame.Max()==0){Note("OpenXR","rumble","Filtered: level zero",Now);return;}Emit(v,frame,light?Math.Min(length,72):length,"Controller rumble",30);Note("OpenXR","rumble","Sent",Math.Max(lastL,lastR));
+            }
+        }
+    }
+    static void Presence(bool present){
+        if(present && !detected){sequence=0;due=Now+250;}if(!present&&detected)ClearEffects();
+        detected=present;
+    }
+    static void Run(UdpClient udp){
+        Vest v=null;Task<Vest> task=null;
+        long retry=0,scan=0,poll=0;var log=new EventLog(path);
+        var src=new IPEndPoint(IPAddress.Any,0);
+        try{
+            while(!stop){
+                if(!mock && Now>=scan){
+                    scan=Now+1000;
+                    var games=Process.GetProcessesByName("Geronimo-Win64-Shipping");
+                    game=games.Length>0;targetPid=game?games[0].Id:0;
+                    if(game && enabled && !paused && detected)StartAudio(games[0].Id);
+                    foreach(var p in games)p.Dispose();
+                    if(!game && ready && ++misses>=3)Input("GRV1 END");
+                    if(game)misses=0;else if(!ready && (live||pending))ClearEffects();
+                }
+                if(game && Now>=poll){poll=Now+10;log.Poll(ReceiveDirect);}
+                if(v==null && task==null && Now>=retry)task=Task.Run(()=>mock?new Vest(50883):new Vest());
+                if(task!=null && task.IsCompleted){
+                    try{v=task.GetAwaiter().GetResult();}catch{player="Waiting for Player";retry=Now+2000;}
+                    task=null;
+                }
+                for(int i=0;i<128 && udp.Client.Poll(0,SelectMode.SelectRead);i++){
+                    byte[] b=udp.Receive(ref src);
+                    if(b.Length<129)Input(Encoding.ASCII.GetString(b));
+                }
+                if(v!=null){
+                    try{
+                        if(!v.Connected)throw new IOException();
+                        string status=v.Device;
+                        Presence(status=="vest found");
+                        player=detected?"Vest connected":status=="no vest"?"Pair a vest":"Player connected";
+                        Assist();Output(v);
+                    }catch{Note("Player","socket","Disconnected",Now);ClearEffects();Presence(false);v.Dispose();v=null;player="Reconnecting";retry=Now+1200;}
+                }
+                Thread.Sleep(5);
+            }
+        }catch(Exception e){failure=e.Message;stop=true;}
+        finally{if(v!=null)v.Dispose();}
+    }
+    static int misses;
+    static Thread capture;
+    static long retryAudio;
+    static void StartAudio(int pid){
+        if((capture!=null && capture.IsAlive)||Now<retryAudio)return;
+        capture=new Thread(()=>{
+            try{
+                var info=new ProcessStartInfo(Path.Combine(home,"GeronimoAudio.exe"),pid.ToString());
+                info.UseShellExecute=false;info.CreateNoWindow=true;info.RedirectStandardOutput=true;
+                using(var p=Process.Start(info)){
+                    try{
+                        var reader=p.StandardOutput.BaseStream;byte[] bytes=new byte[960];short[] mono=new short[480];
+                        var classifier=new Cues();int offset=0;
+                        sound="Starting";
+                        while(!stop && game && enabled && !paused && detected){
+                            var read=reader.ReadAsync(bytes,offset,960-offset);
+                            while(!read.Wait(150) && !stop && enabled && game && !paused && detected){}
+                            if(!read.IsCompleted)break;
+                            if(read.Result==0)throw new IOException();
+                            sound="Connected";offset+=read.Result;
+                            if(offset==960){
+                                Buffer.BlockCopy(bytes,0,mono,0,960);offset=0;
+                                classifier.BlastThreshold=Gain("threshold");var hit=classifier.Push(mono);
+                                for(int j=0;j<mono.Length;j+=4)if(mono[j]>90||mono[j]<-90){Interlocked.Exchange(ref signalAt,Now);break;}
+                                if(hit!=null){if(hit=="shot")Interlocked.Exchange(ref shotTime,Now);Interlocked.Increment(ref heard);QueueCue(hit,"U","Audio");}
+                            }
+                        }
+                    }finally{if(!p.HasExited)p.Kill();}
+                }
+                sound="Off";
+            }catch{sound="Unavailable";retryAudio=Now+8000;}
+        });
+        capture.IsBackground=true;capture.Start();
+    }
+}
+
+
+
+
+
+
+
+
+

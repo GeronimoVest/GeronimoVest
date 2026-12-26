@@ -1,0 +1,80 @@
+GERONIMO   /   VEST BRIDGE                              1.4.0
+INSTALLATION                                          PC VR
+===========================================================
+
+1. Close the previous bridge and exit Geronimo. Keep v1.3.0 in
+   its own folder if you want to go back. If you used its optional
+   Steam launch command, remove only that wrapper and restore your
+   previous Geronimo launch options. No Steam command is needed now.
+
+2. Extract the entire ZIP into a permanent local folder. If you
+   already have the extracted folder, continue there. Keep these
+   files together. The Source folder is optional for ordinary play.
+
+   GeronimoVest.exe            Main window
+   GeronimoAudio.exe           Game-only sound helper (on by default)
+   OpenXR\GeronimoLayer.dll    Controller feedback
+   OpenXR\GeronimoLayer.json   OpenXR manifest
+
+3. Use the 64-bit Windows Steam version of GERONIMO and a working
+   OpenXR setup. Run Steam and the bridge as your normal Windows
+   user. Leave your preferred headset runtime selected. The bridge
+   uses .NET Framework 4.8. Optional audio requires Windows build
+   20348 or later, including Windows 11.
+
+4. Open bHaptics Player and pair one vest. Start at low strength.
+   The bridge defaults to 25%. Player's own intensity also applies.
+   The same legacy 40-position commands serve X40 and Pro. Player
+   handles conversion for the Pro. Avoid running another rumble
+   translator or Player Audio-to-Haptics at the same time.
+
+5. Follow How to Launch Mod.txt. Do not start the audio helper
+   yourself. It only runs when requested by the bridge.
+
+Direct Unreal events (optional, experimental)
+--------------------------------------------
+This is a separate integration for a GERONIMO-compatible UE4SS
+installation. It is not installed by double-clicking the bridge.
+The standard bridge needs no game mod runtime. Try it first.
+
+See adapter\README.md before installing. The included archive
+adapter\GeronimoVest-UE4SS-1.4.0.zip contains only the Lua mod
+folder for import into an existing compatible manager. The same
+folder is included unpacked for manual installation. Use only one
+method. A UE4SS runtime is not bundled. Use mods only where allowed.
+Test in solo play first. The optional adapter appends event lines
+to %LOCALAPPDATA%\Geronimo\Saved\GeronimoVest.events.
+
+Hit feedback options
+--------------------
+Start Geronimo opens Steam app 2019620. You can also launch it
+from SteamVR. For an optional visual estimate of damage, turn on
+Flash assist with audio active. This samples only the visible,
+foreground game window. See the review for setup and limitations.
+
+System changes
+--------------
+This unsigned community build adds a temporary 64-bit OpenXR layer
+entry for your Windows user. Other OpenXR apps can load this layer
+while the bridge is open. It passes their calls through and only
+forwards controller haptics and squeeze transitions from Geronimo-Win64-Shipping.exe. Local UDP port
+49330 carries game events. Player connects on 127.0.0.1 port 15881.
+Other local programs can send packets to that UDP port.
+
+No game files, Steam settings or runtime defaults are edited.
+Closing the bridge normally removes its own registry value. Exit
+the game first. Remove the optional Lua mod separately if installed. Delete the extracted folder to uninstall.
+Saved settings remain in %LOCALAPPDATA%\GeronimoVest\1.4.0 unless removed separately.
+
+Recovery after forced termination
+----------------------------------
+If the bridge was forcibly closed, an enabled value may remain.
+Before moving or deleting the folder, close the bridge and game.
+In Registry Editor, navigate to
+HKEY_CURRENT_USER\SOFTWARE\Khronos\OpenXR\1\ApiLayers\Implicit
+Remove only the value whose name is the complete path to THIS
+folder's OpenXR\GeronimoLayer.json. Leave the key and every other
+layer intact. If that value is absent, cleanup is already complete.
+
+
+

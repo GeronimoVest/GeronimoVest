@@ -1,0 +1,42 @@
+GeronimoVest 1.4.0   |   Windows x64   |   26 December 2026
+Baseline 1.3.0 in a separate working copy. This package contains no game
+recordings or licensed songs. The two gameplay demos ship separately.
+
+Verified in isolated tests
+- Visual Studio 2022 x64 native layer and process audio helper. Simulated
+  non-game pass-through, session lifecycle, grip down/hold/up for L/R/U,
+  controller feedback, PCM routing, silent buffers and pipe cleanup.
+- Windows .NET Framework 4.8 dashboard pages, validation, named profile
+  round trip and reset. Six recoil signatures. Local Player mock including
+  delayed session startup, two shoulder taps, 3+1 beats, kick echo, blast,
+  grip, hold, release, drag, struggle, pickup, shotgun and directed hit.
+- Mock registry ownership, fragmented vest status, concurrent sends, close
+  behavior. Four expected red onsets in 4,243 replay frames (09-47-52).
+- Simulated Lua callbacks only. Check adapter/README.md for constraints.
+
+Offline audio comparison on 12-20-18 at original recorded gain
+Approximate landmarks     1.3.0    1.4.0    Opportunities
+Door thuds                  88      120      12 x 10
+Rapid impulses               3      103      11 x 10
+Blast-like sounds           39       45       5 x 10
+The same clips were tested at ten 1 ms offsets. These are development
+samples used in tuning. They cannot establish general accuracy, actual
+in-game damage, motor onset or physical distance. At 25% waveform gain,
+45/50 blast landmarks gave the softer nearby cue. At 12.5%, only 19/50.
+No trigger on generated silence and continuous test tones. Other sounds,
+speech, overlapping effects and changed mix levels can still cause errors.
+
+Rebuild from a separate copy of Source using VS 2022 x64 C++ tools,
+Windows SDK and .NET Framework 4.8. Run Rebuild.cmd then Native/Test.ps1,
+Audio/AudioTest.exe, Built/GeronimoVest.exe --self-test and --smoke.
+For the Player mock run node Tests/Mock.js Built/GeronimoVest.exe.
+Repeat with LATE=1 and V140=1 separately. Mock ports 49331, 50883.
+For cue tests compile Cues.cs with Audio/CueRegression.cs and pass the
+original 48k mono signed 16-bit little endian PCM replay as the argument.
+Test media is not bundled. See adapter/README.md for Lua simulation.
+
+Unverified on live hardware or software
+SteamVR session launch, current UE4SS callbacks, controller bindings,
+physical X40 and Pro intensity, latency and performance, multiplayer
+compatibility and actual grip detection. No installation or live game
+changes were performed. Uninstall and recovery are in Installation.txt.

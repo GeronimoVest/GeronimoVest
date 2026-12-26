@@ -1,0 +1,57 @@
+# GeronimoVest 1.4.0 optional game event adapter
+
+This experimental Lua mod listens for Unreal gameplay calls and sends short text records to GeronimoVest on this PC. It does not sample audio. The adapter does not install UE4SS or edit game settings. The callback logic was exercised against simulated game objects in LuaJIT. Real callbacks, multiplayer behavior and physical vest response have not been verified. A hook that registers may never fire in a given build.
+
+## Installation
+
+1. Close GERONIMO. Use a game-compatible UE4SS runtime only where mods are allowed. Start with solo play. The [community guide](https://github.com/Krisz223/geronimo-mods/blob/master/MODDING.md) describes the special UE 5.7 setup for GERONIMO. [GerMODimo](https://github.com/Krisz223/germodimo) is a third-party option. Its runtime is separate from this package.
+2. In a compatible setup, copy the entire GeronimoVest folder beside this file into the active UE4SS Mods folder. The resulting path should end in Geronimo/Binaries/Win64/ue4ss/Mods/GeronimoVest/Scripts/main.lua. Preserve any existing version separately first.
+3. Enable GeronimoVest in the mod manager or add a single line containing `GeronimoVest : 1` to the active Mods/mods.txt, preserving all other entries. If using a manager with drag-and-drop installation, use the [GeronimoVest-UE4SS-1.4.0.zip release asset](https://github.com/GeronimoVest/GeronimoVest/releases/download/v1.4.0/GeronimoVest-UE4SS-1.4.0.zip) instead of copying the mod manually.
+4. Start bHaptics Player, connect your vest, start the GeronimoVest bridge and enter a solo level. A local player tick should produce a READY record about every five seconds of gameplay. READY confirms the adapter is running. Check each event separately.
+5. With the game closed, disable the mod in your manager or change its line to `GeronimoVest : 0`. You may remove only the GeronimoVest mod folder and its event file. Keep any shared runtime and other mods intact.
+
+## Verify direct events
+
+Open PowerShell after entering a level and run the following command.
+
+```powershell
+Get-Content -LiteralPath "$env:LOCALAPPDATA\Geronimo\Saved\GeronimoVest.events" -Tail 12 -Wait
+```
+
+Ctrl+C stops monitoring. Each line contains GRV2, Unix time in seconds, sequence number, event and side. It contains no raw audio. The append-only file may be deleted between sessions. Only a matching event line confirms the corresponding cue was detected. Use the matching 1.4.0 bridge to recognize the new event names.
+
+| Event | Source and limitations |
+| --- | --- |
+| PISTOL, RIFLE, SHOTGUN | Local controller PlayHapticEffect with Haptic_Fire_Pistol, Haptic_Fire_Rifle or Haptic_Fire_Shotgun. The first hand reported in a 35 ms window wins. Controller haptics may need to be enabled. |
+| SMG, PRECISION, SUPPRESSED | Optional refinement of the local fire event using the firing hand's held receiver, exposed data asset names and muzzle metadata. MP5 and MP7 map to SMG, G28, M110, SR25 and R700 to PRECISION. An MP5SD or a muzzle explicitly reporting a suppressor takes priority. If the game exposes only generic receiver data the base fire event remains. |
+| GRAB, RELEASE | A controller begins or ends a grip on BP_ShoulderGrabPoint, BP_AICharacter_Hostage or BP_AICharacter_HVT, directly or via a component's owner. Other interaction systems can bypass these grip lists. |
+| HOLD, DRAG | After 450 ms of contact, the adapter reports a steady grip approximately every 750 ms, or movement approximately every 340 ms if pawn speed exceeds 35 world units per second. Movement can include walking with a cooperative target. |
+| STRUGGLE | A sudden increase of at least seven world units in grip displacement during contact. This can also reflect physics or rapid hand motion. The adapter cannot measure finger pressure or determine AI intent. |
+| PICKUP | A local grip begins on recognized equipment such as a gun receiver, magazine or grenade. The first observed grip can include an item already held at spawn. |
+| AIM | A held receiver enters a narrow area in front of the VR camera with closely aligned forward axes. This indicates a raised weapon posture. It cannot establish which target the player is looking at. |
+| WHIZ | A recognized spatial outdoor_supersonic_bulletby or whizz sound within 450 world units of the local pawn. Sector indicates approximate sound location. Audio components, indirect sound cues and other effects can bypass the two monitored sound calls. |
+| HIT | Positive point damage on the local BP_PlayerCharacter. General damage falls back to HIT U and can include non-bullet damage. |
+| BLAST | Positive radial damage on that local player. |
+| NEAR | A recognized grenade, flashbang, door breach or 9bang Niagara spawn within 1,200 world units of the pawn. This is a lighter environmental cue. It can occur without damage or alongside a BLAST. |
+| KICK | Local Fists_Kick_Front_L_Montage playback. This means the kick animation started. It does not prove a door was struck. |
+| STOCK | Observed virtual stock influence crossing 80 percent on a locally owned GunReceiver, rearmed below 25 percent or after release. This requires a compatible GetGSGun implementation and virtual stock settings. It is an estimate of shoulder engagement. |
+
+### What the side means
+
+For shots, grips and aiming, L and R refer to the reported hand. KICK L identifies the left kick animation. U means unknown or unspecified. For HIT and WHIZ, F and B indicate central front or back. FL, FR, BL and BR indicate front left, front right, back left and back right from the wearer's perspective.
+
+Point damage uses the horizontal vector from the pawn origin to the reported world impact, projected onto the pawn's forward and right axes. A plausible offset takes precedence over the reported shot direction. The adapter uses a nearly normalized source direction as a fallback, following the [Unreal point damage event description](https://dev.epicgames.com/documentation/en-us/unreal-engine/API/Runtime/Engine/FPointDamageEvent) and [Actor callback parameter order](https://dev.epicgames.com/documentation/en-us/unreal-engine/python-api/class/Actor#unreal.Actor.receive_point_damage). Missing axes, invalid data or an ambiguous side-on impact can yield U. These are estimated sectors. A game's direction convention, collision geometry or differences between avatar and headset orientation can shift or reverse the result.
+
+The adapter holds general damage until the next local tick, with a 40 ms backup callback when supported. Point or radial damage cancels the pending generic hit and suppresses another generic notification for 60 ms. Closely spaced impacts can merge. A missing player tick may impair cooldowns and prevents normal stock and heartbeat updates.
+
+If the file is absent, inspect UE4SS.log for [GeronimoVest] messages. Check the active Mods directory, local player tick registration and permission to append to Geronimo/Saved. Only first occurrences are logged. A callback unavailable warning indicates an interface mismatch. Unsupported events are skipped. Calls made entirely inside native code, unimplemented Blueprint damage events, other animation paths, server-only damage and a changed game build can all prevent individual records. Absence of a record should not be interpreted as an actual in-game trigger.
+
+The game manifest identifies the haptic, montage and explosion assets. Hook patterns follow the [UE4SS RegisterHook documentation](https://docs.ue4ss.com/lua-api/global-functions/registerhook.html) and the game-specific [ViewShake example](https://github.com/Krisz223/geronimo-mods/blob/master/mods/ViewShake/Scripts/main.lua). See the [VR Expansion stock settings](https://github.com/mordentral/VRExpansionPlugin/blob/HEAD/VRExpansionPlugin/Source/VRExpansionPlugin/Public/GripScripts/GS_GunTools.h) for the stock influence property. The compatible game build must expose these at runtime.
+
+### Verify the grip changes
+
+In a solo level, check READY first. Grasp a captive at the shoulder, stay still briefly, move while holding, then let go. Watch for GRAB, HOLD, DRAG and RELEASE with the correct hand. An increased grip displacement may produce STRUGGLE. If GRAB never appears, do not count a generic controller pulse as a confirmed captive grip. The game must expose the interaction in its local controller arrays.
+
+The adapter checks the [local VR controllers and camera](https://github.com/mordentral/VRExpansionPlugin/blob/Master/VRExpansionPlugin/Source/VRExpansionPlugin/Public/VRBaseCharacter.h), [replicated and local grip arrays](https://github.com/mordentral/VRExpansionPlugin/blob/Master/VRExpansionPlugin/Source/VRExpansionPlugin/Public/GripMotionControllerComponent.h) and [grip object and distance fields](https://github.com/mordentral/VRExpansionPlugin/blob/Master/VRExpansionPlugin/Source/VRExpansionPlugin/Public/VRBPDatatypes.h) approximately every 35 ms of gameplay using [UE4SS array iteration](https://docs.ue4ss.com/lua-api/classes/tarray.html). The manifest confirms asset names, but cannot establish how this build routes each interaction. The adapter does not search for hidden targets.
+
+For developers, run `lua adapter/test.lua` from the parent directory of adapter using a standalone interpreter. It simulates the hooks and replaces file writes with a test buffer. Keep this test outside the game's Mods folder.
