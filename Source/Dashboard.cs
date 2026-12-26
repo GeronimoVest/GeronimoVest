@@ -262,7 +262,13 @@ partial class Bridge {
             stats=Line(this,"",24,548,887,36,14,muted);
             exit=Btn(this,"Close bridge",20,590,167,Close);
             launch=Btn(this,"Start Geronimo",205,590,711,Launch,true);
-            Switch(0);UpdateView();timer.Interval=150;timer.Tick+=(s,e)=>UpdateView();timer.Start();
+            Switch(0);UpdateView();timer.Interval=150;
+            timer.Tick+=(s,e)=>{
+                // Close on the UI thread through the same path as Close bridge.
+                if(gameExited && Enabled){Close();return;}
+                UpdateView();
+            };
+            timer.Start();
         }
         void RefreshProfiles(){
             if(testing)return;
@@ -326,8 +332,8 @@ partial class Bridge {
             faceTest.Enabled=faceOn&&headPresent&&detected&&!paused;
             snapMode.Text=stockAssist?"Snap assist: On":"Snap assist: Off";firmMode.Text=firmStock?"Firm stock: On":"Firm stock: Off";
             echo.Text=echoOn?"Hit echo: On":"Hit echo: Off";int index=Array.IndexOf(weaponKeys,weapon);weapons.Text="Weapon: "+weaponLabels[index]+"   ▼";foreach(ToolStripMenuItem item in weaponMenu.Items)item.Checked=item.Text==weaponLabels[index];shots.Text=through?"Front then back":"Front + back";
-            launch.Enabled=!game&&!ready&&Now>=launchAfter;
-            launch.Text=game||ready?"Geronimo running":Now<launchAfter?"Opening Steam...":"Start Geronimo";
+            launch.Enabled=!checkingExit&&!game&&!ready&&Now>=launchAfter;
+            launch.Text=checkingExit?"Checking game exit...":game?"Geronimo running  /  Bridge closes when the game exits":ready?"Geronimo running":Now<launchAfter?"Opening Steam...":"Start Geronimo";
             sounds.Text=enabled?"Turn audio cues off":"Turn audio cues on";side.Text="Stock side: "+(stockLeft?"Left":"Right");
             stats.Text=String.Format("Rumble  {0}      Pulses sent  {1}      Last  /  {2}",Interlocked.Read(ref events),Interlocked.Read(ref sends),activity);
             foreach(var m in meters)m.Sync();

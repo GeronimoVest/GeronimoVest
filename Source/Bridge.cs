@@ -60,6 +60,12 @@ partial class Bridge {
     }
     static void Check(bool ok) { if(!ok) throw new Exception("Self-test failed"); }
     static void Test() {
+        var watch=new GameWatch();
+        for(int i=0;i<60;i++)Check(!watch.Scan(false)); // Wait indefinitely before first launch.
+        Check(!watch.Scan(true) && !watch.Scan(false) && !watch.Scan(false));
+        Check(!watch.Scan(true)); // A replacement process cancels pending exit.
+        Check(!watch.Scan(false) && !watch.Scan(false) && watch.Scan(false));
+        Console.WriteLine("PASS  Initial wait, short process gaps, automatic close after exit");
         Check(DamageFlash.GreenSelfTest());TestHands();CheckPatterns();TestResponses();strength=45;
         Check(Parse("GRV1 L 1 0 150",0)); int[] v=Frame(1);
         Check(v.Length==40 && v[0]==45 && v[20]>0 && v[3]==0);
@@ -179,7 +185,20 @@ partial class Bridge {
         else next=0;
         if(!mock && game && enabled && !paused){retryAudio=0;StartAudio(targetPid);}
     }
+    // OpenXR can end and restart while the game is still running. Only process
+    // scans arm and trigger automatic shutdown, independent of VR or vest status.
+    sealed class GameWatch {
+        public bool Seen { get; private set; }
+        public int Missing { get; private set; }
+        public bool Scan(bool running){
+            if(running){Seen=true;Missing=0;}
+            else if(Missing<3)Missing++;
+            return Seen && Missing>=3;
+        }
+    }
+    static volatile bool checkingExit,gameExited;
     static void Run(UdpClient udp){
+        var watch=new GameWatch();
         Vest v=null;Task<Vest> task=null;
         long retry=0,scan=0,poll=0;var log=new EventLog(path);
         var src=new IPEndPoint(IPAddress.Any,0);
@@ -189,10 +208,18 @@ partial class Bridge {
                     scan=Now+1000;
                     var games=Process.GetProcessesByName("Geronimo-Win64-Shipping");
                     game=games.Length>0;targetPid=game?games[0].Id:0;
-                    if(game && enabled && !paused && detected)StartAudio(games[0].Id);
                     foreach(var p in games)p.Dispose();
-                    if(!game && ready && ++misses>=3)Input("GRV1 END");
-                    if(game)misses=0;else if(!ready && (live||pending))ClearEffects();
+                    if(watch.Scan(game)){
+                        Input("GRV1 END");
+                        gameExited=true;
+                        break;
+                    }
+                    checkingExit=watch.Seen && !game;
+                    if(!game){
+                        if(watch.Missing>=3 && ready)Input("GRV1 END");
+                        else if(!ready && (live||pending))ClearEffects();
+                    }
+                    if(game && enabled && !paused && detected)StartAudio(targetPid);
                 }
                 if(game && detected && enabled && !paused && capture!=null && !capture.IsAlive)StartAudio(targetPid);
                 if(game && Now>=poll){poll=Now+10;log.Poll(ReceiveDirect);}
@@ -221,7 +248,6 @@ partial class Bridge {
         }catch(Exception e){failure=e.Message;stop=true;}
         finally{if(v!=null)v.Dispose();}
     }
-    static int misses;
     static Thread capture;
     static long retryAudio;
     static void StartAudio(int pid){
