@@ -6,6 +6,8 @@
 
 **[Download v1.5.0](https://github.com/GeronimoVest/GeronimoVest/releases/download/v1.5.0/GeronimoVest-1.5.0.zip)** · [Installation](docs/Installation.txt) · [First session](docs/How-to-Launch-Mod.txt) · [What's new](CHANGELOG.md)
 
+[Watch Range to Contact · 39-second demo](https://geronimovest.github.io/GeronimoVest/#videos)
+
 ![Dashboard showing connection checks, master strength and the Steam launcher](docs/images/dashboard.png)
 
 ## Downloads
@@ -78,13 +80,21 @@ Open the [offline review](docs/GeronimoVest-1.5.0-Review.html) from the extracte
 | Adapter inactive | Expected without UE4SS. Otherwise check the active Mods folder, UE4SS.log and recent READY records. |
 | Forced exit | Follow [recovery instructions](docs/Installation.txt) before moving or deleting the folder. Keep unrelated OpenXR entries intact. |
 
+## Range to Contact · 1.5.0 demo
+
+[![Watch Range to Contact with simulated vest feedback](docs/images/range-to-contact.jpg)](https://geronimovest.github.io/GeronimoVest/#videos)
+
+**[Watch the 39-second demo](https://geronimovest.github.io/GeronimoVest/#videos)** · [Download MP4](https://github.com/GeronimoVest/GeronimoVest/releases/download/v1.5.0/GeronimoVest-1.5.0-Range-to-Contact.mp4) · [Music · SETBACK by DefBeats](https://www.youtube.com/watch?v=IQUuVVAIncs)
+
+The upper-left soldiers show recorded vest indicators from before v1.5.0. The added diagrams simulate v1.5.0 firing-hand recoil and blast patterns. Playback won’t activate a vest. Contains loud gunfire and flashes.
+
 ## Gameplay videos from 1.4.0
 
-**[Watch Magic Club on the website](https://geronimovest.github.io/GeronimoVest/#videos)** · [Download the second edit in 1080p60](https://github.com/GeronimoVest/GeronimoVest/releases/download/v1.4.0/GeronimoVest-Magic-Club-v2.mp4)
+**[Watch Magic Club on the website](https://geronimovest.github.io/GeronimoVest/#magic-club)** · [Download the second edit in 1080p60](https://github.com/GeronimoVest/GeronimoVest/releases/download/v1.4.0/GeronimoVest-Magic-Club-v2.mp4)
 
 [Magic Club on YouTube](https://www.youtube.com/watch?v=yfM-KFJzYbI) shows the original vest indicators at upper left. Lower diagrams simulate v1.4.0 feedback. Contains loud gunfire and flashes. These videos predate the 1.5.0 changes.
 
-[![Magic Club gameplay](docs/images/magic-club.jpg)](https://geronimovest.github.io/GeronimoVest/#videos)
+[![Magic Club gameplay](docs/images/magic-club.jpg)](https://geronimovest.github.io/GeronimoVest/#magic-club)
 
 | [Club Cut MP4](https://github.com/GeronimoVest/GeronimoVest/releases/download/v1.4.0/Geronimo-bHaptics-v1.4.0-Club-Cut.mp4) | [Crossfire MP4](https://github.com/GeronimoVest/GeronimoVest/releases/download/v1.4.0/Geronimo-bHaptics-v1.4.0-Crossfire.mp4) |
 | --- | --- |
