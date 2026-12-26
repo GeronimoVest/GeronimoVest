@@ -342,10 +342,36 @@ local function sector(actor, location, direction,maxRange,allowLateral)
     if math.abs(right)<0.30 then return panel end
     return panel .. (right>0 and "R" or "L")
 end
+-- Candidate names only. Require a local pawn or its gripped weapon as
+-- context; world-level audio, draws and grip release alone cannot qualify.
+local holsterIds={
+    weapon_holster=true,pistol_holster=true,rifle_holster=true,
+    sfx_weapon_holster=true,sfx_pistol_holster=true,sfx_rifle_holster=true
+}
+local function holster(context,location)
+    if not context or not localPawn(pawn) then return end
+    local actor=context:get()
+    if not exists(actor) then return end
+    local x,y,z=vectorParam(location)
+    local px,py,pz=xyz(optional(pawn,"K2_GetActorLocation"))
+    if not x or not px or (x==0 and y==0 and z==0)
+        or (x-px)^2+(y-py)^2+(z-pz)^2>125^2 then return end
+    local id=actor:GetAddress()
+    local side
+    for hand,state in pairs(hands) do
+        local gun=state.gun
+        if exists(gun) and ours(gun) and (id==pawn:GetAddress() or id==gun:GetAddress()) then
+            side=side and "U" or hand
+        end
+    end
+    if side then emit("HOLSTER",side,.30) end
+end
 -- Only spatial, recognized flyby sounds close to the locally controlled pawn.
 local function flyby(_,context,sound,location)
-    if not valid(pawn) or last.WHIZ and clock-last.WHIZ<.14 then return end
+    if not valid(pawn) then return end
     local id=name(sound:get()):lower()
+    if holsterIds[id] then holster(context,location);return end
+    if last.WHIZ and clock-last.WHIZ<.14 then return end
     if not (id:match("^outdoor_supersonic_bulletby_%d%d$") or
             id:match("^outdoor_supersonic_bulletby_whizz_%d%d$")) then return end
     local x,y,z=vectorParam(location)

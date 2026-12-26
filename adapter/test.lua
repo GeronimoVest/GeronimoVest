@@ -298,3 +298,24 @@ weapon.CurrentMagazine=obj("GunMagazine",204)
 tick()
 assert(count("RELOAD")==1 and count("BUMP")==1)
 print("PASS local receiver magazine insertion, slide/bolt hold, shot lockout, wall impulse and remote rejection")
+local function stow(actor,id,pos)
+    hooks.PlaySoundAtLocation(nil,param(actor),param(asset(id or "SFX_Pistol_Holster")),param(pos or v(55,70,95)))
+end
+n=#lines
+stow(me)
+weapon.GetHoldingCharacter=function()return me end
+stow(other)
+stow(me,"Pistol_Unholster")
+stow(me,nil,v(40,60,226))
+stow(me,nil,v(0,0,0))
+assert(#lines==n)
+event(function() stow(weapon) end,"HOLSTER R")
+stow(me)
+assert(count("HOLSTER")==1)
+for i=1,4 do tick() end
+event(function() stow(me,"Weapon_Holster") end,"HOLSTER R")
+rightEntries[1]=nil
+for i=1,4 do tick() end
+stow(me)
+assert(count("HOLSTER")==2)
+print("PASS candidate holster sounds, local receiver ownership, proximity, draw rejection and deduplication")
