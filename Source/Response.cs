@@ -4,11 +4,24 @@ using System.Collections.Generic;
 using System.Linq;
 partial class Bridge {
     static readonly Queue<string> journal=new Queue<string>();
+    static readonly Queue<long> shotDelays=new Queue<long>();
+    static string ShotStats(){
+        lock(journal){
+            if(shotDelays.Count==0)return "First shot frame delay appears after firing.";
+            var a=shotDelays.OrderBy(x=>x).ToArray();
+            return "Shot queue to send   p95 "+a[(int)Math.Ceiling(.95*a.Length)-1]+" ms   /   "+a.Length+" shots";
+        }
+    }
     static void Note(string origin,string cue,string result,long start){
         var now=DateTime.Now;
         long delay=Math.Max(0,Now-start);
         string row=now.AddMilliseconds(-delay).ToString("HH:mm:ss.fff")+" | "+origin+" | "+cue+" | "+result+" +"+delay+" ms";
-        lock(journal){while(journal.Count>=150)journal.Dequeue();journal.Enqueue(row);}
+        lock(journal){
+            if(origin!="Preview" && cue.StartsWith("shot ") && result.StartsWith("Sent 1/")){
+                if(shotDelays.Count>=100)shotDelays.Dequeue();
+                shotDelays.Enqueue(delay);
+            }
+            while(journal.Count>=150)journal.Dequeue();journal.Enqueue(row);}
     }
     static string[] History(){lock(journal)return journal.Reverse().ToArray();}
     static readonly string[] guns={"pistol","smg","rifle","shotgun","precision","suppressed"};
@@ -25,7 +38,7 @@ partial class Bridge {
         if(n!=null&&ready&&gripAssist)QueueCue(n,a[2],"Grip estimate");
         return true;
     }
-    static int Scale(int p,string k){return Math.Min(85,p*Gain(k)/100);}
+    static int Scale(int p,string k){return Math.Min(85,(p*Gain(k)+50)/100);}
     static int[] Shape(Effect e){
         string n=e.name,side=e.side;
         int s=e.stage,p=Scale(strength,e.key);
@@ -34,14 +47,36 @@ partial class Bridge {
         int c=(l^flip)?0:2;
         int[] a=new int[40];
         if(n=="shot"){
-            if(e.travel)return Pattern("shot",s,side,p);
+            int rear=Gain("rear")*(e.key=="pistol"?2:3)/3;
+            if(e.key=="suppressed")rear=0;
+            int edge=(l^flip)?0:3,inner=(l^flip)?1:2;
             if(e.key=="pistol"||e.key=="suppressed"||e.key=="smg"){
-                a[c]=p;a[c+1]=p*2/3;a[c+4]=p/2;
-                if(e.key!="suppressed")a[20+c]=p/3;
+                a[edge]=p;a[inner]=p*2/3;a[edge+4]=p/2;
             }else if(e.key=="shotgun"||e.key=="precision"){
                 foreach(int i in new[]{0,1,4,5,8,9})a[(s==0?0:20)+c+i]=i>=8?p/2:p;
                 if(e.key=="shotgun")foreach(int i in new[]{5,6,9,10})a[20*s+i]=Math.Max(a[20*s+i],p*2/3);
-            }else return Pattern("recoil",s,side,p);
+            }else a=Pattern("recoil",s,side,p);
+            if(e.key!="shotgun"&&e.key!="precision"){
+                for(int i=0;i<20;i++){
+                    a[i+20]=(!e.travel||s==1)?Math.Min(85,(a[i]*rear+50)/100):0;
+                    if(s==1)a[i]=0;
+                }
+            }
+        }else if(Boom(n)){
+            if(!dynamicBlast&&(n=="near"||n=="blast"))return Pattern(n,s,side,p);
+            int power=n=="near"?60:n=="bang"?75:n=="flashbang"?55:100;
+            int envelope=s==0?100:s==1?Gain("pressure"):s==2?Gain("rebound"):
+                Gain("rebound")*(6-s)/4;
+            int level=Math.Min(85,(p*power*e.power*envelope+500000)/1000000);
+            for(int i=0;i<40;i++){
+                int row=(i%20)/4;
+                bool back=i>=20;
+                bool opposite=(side.StartsWith("F")&&back)||(side.StartsWith("B")&&!back);
+                bool across=(side.EndsWith("L")||side.EndsWith("R"))&&((i%4<2)!=(side.EndsWith("L")^flip));
+                int centre=n=="flashbang"?0:s==0?2:s==1?3:s==2?1:2;
+                int q=level*(100-20*Math.Abs(row-centre))/100;
+                a[i]=opposite||across?q/2:q;
+            }
         }else if(n=="kick"&&s==1){
             for(int i=32;i<40;i++)a[i]=p*45/100;
         }else if(n=="aim"||n=="pickup"||n=="grab"||n=="hold"||n=="release"||n=="handling"){
@@ -58,8 +93,9 @@ partial class Bridge {
             a[j]=p/2;a[j+4]=p/3;
             if(!directional||side=="U")a[j+(c==0?3:-3)]=p/2;
         }else{
-            a=Pattern(n,s,side,p);
-            if(n=="hit"&&s==1)for(int i=side.StartsWith("B")?0:20,k=i+20;i<k;i++)a[i]=Scale(a[i],"echo");
+            a=Pattern(n,n=="hit"&&s==2?1:s,side,p);
+            if(n=="hit"&&s==2)Array.Clear(a,side.StartsWith("B")?20:0,20);
+            if(n=="hit"&&s>=1)for(int i=side.StartsWith("B")?0:20,k=i+20;i<k;i++)a[i]=Scale(a[i],"echo");
         }
         return a;
     }
@@ -73,25 +109,31 @@ partial class Bridge {
     }
     static int Stages(Effect e){
         switch(e.name){
-            case "near":case "blast":return 5;
+            case "near":case "blast":return dynamicBlast?6:5;
+            case "bang":case "flashbang":return 2;
             case "struggle":return 3;
             case "drag":case "kick":return 2;
-            case "hit":return e.echo?2:1;
-            case "shot":return e.travel||e.key=="shotgun"||e.key=="precision"?2:1;
+            case "hit":return e.echo?3:1;
+            case "shot":return (e.travel&&e.key!="suppressed"&&Gain("rear")>0)||e.key=="shotgun"||e.key=="precision"?2:1;
             default:return 1;
         }
     }
     static int Duration(Effect e){
         switch(e.name){
-            case "blast":case "near":return (e.stage==4?100:60)*Gain("decay")/100;
-            case "kick":return e.stage==0?105:70;
-            case "shot":return e.travel?(e.stage==0?55:85):e.key=="smg"?43:e.key=="suppressed"?45:e.key=="pistol"?58:e.key=="precision"?105:e.key=="shotgun"?85:80;
-            case "hit":return e.echo?55:130;
-            case "stock":return 125;
+            case "blast":case "near":
+                if(!dynamicBlast)return (e.stage==4?100:60)*Gain("decay")/100;
+                return e.stage==0?45:(e.stage==1?90:e.stage==2?70:50)*Gain("decay")/100;
+            case "bang":return e.stage==0?36:48;
+            case "flashbang":return e.stage==0?25:35;
+            case "kick":return e.stage==0?100:70;
+            case "shot":return e.travel&&e.stage==1&&e.key!="shotgun"&&e.key!="precision"?40:e.key=="smg"?40:e.key=="suppressed"?35:e.key=="pistol"?45:e.key=="precision"?105:e.key=="shotgun"?50:70;
+            case "hit":return e.echo?(e.stage==0?55:e.stage==1?75:35):130;
+            case "stock":return 65;
             case "drag":return 95;
             case "struggle":return e.stage==1?45:78;
-            case "hold":case "pickup":case "whiz":case "aim":return 48;
-            case "grab":return 105;
+            case "pickup":return 40;
+            case "hold":case "whiz":case "aim":return 48;
+            case "grab":return 35;
             default:return 70;
         }
     }
@@ -104,7 +146,21 @@ partial class Bridge {
             profiles.Add(String.Join(",",p)+"/"+Duration(e));
         }
         Check(profiles.Count==6);
-        foreach(string name in new[]{"grab","hold","drag","struggle","release","aim","pickup","whiz","kick","blast","near","hit","optic","stock"}){
+        foreach(string gun in new[]{"pistol","rifle"})foreach(string hand in new[]{"L","R"})
+        foreach(bool travel in new[]{true,false}){
+            var e=new Effect{name="shot",key=gun,side=hand,travel=travel};
+            Check(Duration(e)==(gun=="pistol"?45:70));
+            for(;e.stage<Stages(e);e.stage++){
+                int[] shot=Shape(e);Check(shot.Max()>0);
+                for(int k=0;k<40;k++)if((hand=="L")!=(k%4<2))Check(shot[k]==0);
+            }
+        }
+        var x=new Effect{name="blast",key="blast",side="U"};
+        var y=new Effect{name="shot",key="rifle",side="L"};
+        x.frame=Shape(x);y.frame=Shape(y);
+        var mixed=Composite(new List<Effect>{x,y});
+        Check(mixed[0]>=y.frame[0]&&mixed[11]==x.frame[11]&&mixed.Max()<=85);
+        foreach(string name in new[]{"grab","hold","drag","struggle","release","aim","pickup","whiz","kick","blast","near","bang","flashbang","hit","optic","stock"}){
             var e=new Effect{name=name,key=Key(name),side="L",echo=true};
             for(int i=0;i<Stages(e);i++){
                 e.stage=i;var frame=Shape(e);
@@ -130,4 +186,3 @@ partial class Bridge {
         Console.WriteLine("PASS  6 weapon signatures, staged effects, grip opt-in and 14 adapter event types");
     }
 }
-

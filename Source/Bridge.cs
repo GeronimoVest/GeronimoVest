@@ -60,7 +60,7 @@ partial class Bridge {
     }
     static void Check(bool ok) { if(!ok) throw new Exception("Self-test failed"); }
     static void Test() {
-        CheckPatterns();TestResponses();strength=45;
+        TestHands();CheckPatterns();TestResponses();strength=45;
         Check(Parse("GRV1 L 1 0 150",0)); int[] v=Frame(1);
         Check(v.Length==40 && v[0]==45 && v[20]>0 && v[3]==0);
         Check(Parse("GRV1 R 0.25 45 0",10)); Check(Frame(11)[3]==22 && Frame(11)[0]==45);
@@ -111,14 +111,14 @@ partial class Bridge {
     }
     static void Input(string s) {
         if(mock && s.StartsWith("TEST ")){
-            if(s=="TEST grip"){gripAssist=true;return;}if(s.StartsWith("TEST direct ")){ReceiveDirect(s.Substring(12),"L");return;}if(s=="TEST full"){light=false;return;}QueueCue(s.Substring(5),"U","Audio");return;
+            if(s=="TEST strict"){strictShots=true;sound="Connected";return;}if(s=="TEST grip"){gripAssist=true;return;}if(s.StartsWith("TEST direct ")){ReceiveDirect(s.Substring(12),"L");return;}if(s=="TEST full"){light=false;return;}if(s!="TEST shot"||AcceptAudioShot())QueueCue(s.Substring(5),"U","Audio");return;
         }
-        if(Grip(s))return; if(s=="GRV1 READY"){
+        if(ReadHand(s)||Grip(s))return; if(s=="GRV1 READY"){
             if(!ready && Now-lastEnd>5000){beats=0;beatAt=0;}
             ready=true;notice="OpenXR connected";
         } else if(s=="GRV1 END"){
-            lastEnd=Now;ClearEffects();ready=live=pending=false;notice="Waiting for Geronimo";
-        } else if(s=="GRV1 LIVE" && ready){live=true;notice="VR session ready";}
+            lastEnd=Now;ResetHands();ClearEffects();ready=live=pending=false;notice="Waiting for Geronimo";
+        } else if(s=="GRV1 LIVE" && ready){if(!live)ResetHands();live=true;notice="VR session ready";}
         else if(ready && Parse(s,Now))pending=true;
     }
     static int[] Heart(){
@@ -131,7 +131,7 @@ partial class Bridge {
         if(sequence<2||name.StartsWith("Heartbeat")||name=="VR ready")Note("Connection",name,"Sent",Now);activity=name;next=Now+gap;
     }
     static void Output(Vest v) {
-        if(!detected || paused){ClearEffects();return;}if(Now<next)return;
+        if(!detected || paused){ClearEffects();return;}if(Now<next && (sequence<2 || beats<4))return;
         if(sequence<2){
             if(Now<due)return;
             int p=Math.Min(45,strength);
@@ -144,7 +144,8 @@ partial class Bridge {
             beats++;beatAt=Now+(beats==3?680:380);return;
         }
         if(Effects(v))return;
-        if(pending){
+        if(pending && Now>=next){
+            if(SuppressRaw()){pending=false;Note("OpenXR","rumble","Filtered: managed recoil",Now);return;}
             pending=false;int[] frame=Frame(Now);
             if(frame.Max()>0){
                 if(light){
@@ -194,7 +195,9 @@ partial class Bridge {
                         Assist();Output(v);
                     }catch{Note("Player","socket","Disconnected",Now);ClearEffects();Presence(false);v.Dispose();v=null;player="Reconnecting";retry=Now+1200;}
                 }
-                Thread.Sleep(5);
+                // Wake immediately on a controller packet while playing. Keep idle polling bounded.
+                if(ready || game)udp.Client.Poll(3000,SelectMode.SelectRead);
+                else Thread.Sleep(5);
             }
         }catch(Exception e){failure=e.Message;stop=true;}
         finally{if(v!=null)v.Dispose();}
@@ -221,9 +224,10 @@ partial class Bridge {
                             sound="Connected";offset+=read.Result;
                             if(offset==960){
                                 Buffer.BlockCopy(bytes,0,mono,0,960);offset=0;
+                                classifier.BlastRetrigger=Gain("retrigger");classifier.DynamicBlast=dynamicBlast;
                                 classifier.BlastThreshold=Gain("threshold");var hit=classifier.Push(mono);
                                 for(int j=0;j<mono.Length;j+=4)if(mono[j]>90||mono[j]<-90){Interlocked.Exchange(ref signalAt,Now);break;}
-                                if(hit!=null){if(hit=="shot")Interlocked.Exchange(ref shotTime,Now);Interlocked.Increment(ref heard);QueueCue(hit,"U","Audio");}
+                                if(hit!=null){if(hit=="shot")Interlocked.Exchange(ref shotTime,Now);Interlocked.Increment(ref heard);if(hit=="shot"&&!AcceptAudioShot())Note("Audio",hit,"Filtered: no trigger",Now);else QueueCue(hit,"U","Audio",classifier.BlastPower);}
                             }
                         }
                     }finally{if(!p.HasExited)p.Kill();}
@@ -234,12 +238,3 @@ partial class Bridge {
         capture.IsBackground=true;capture.Start();
     }
 }
-
-
-
-
-
-
-
-
-

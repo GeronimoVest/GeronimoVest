@@ -76,6 +76,8 @@ li::before { content: counter(steps,decimal-leading-zero); position: absolute; i
 .reports section { display: flex; flex-direction: column; padding: clamp(24px,3vw,40px) }
 .reports h2 { font-size: clamp(28px,2.65vw,36px) }
 .reports a { margin-top: auto; padding-top: 24px }
+.reports .actions { margin-top: auto; padding-top: 24px }
+.reports .actions a { margin: 0; padding: 0 }
 footer { border-top: 1px solid var(--line); padding-block: 30px; flex-wrap: wrap }
 footer span { margin-right: auto }
 @media (max-width: 1000px) {

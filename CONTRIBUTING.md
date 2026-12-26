@@ -25,9 +25,9 @@ try {
     node Tests/Mock.js Built/GeronimoVest.exe
 } finally { Remove-Item Env:LATE -ErrorAction SilentlyContinue }
 try {
-    $env:V140 = '1'
+    $env:V150 = '1'
     node Tests/Mock.js Built/GeronimoVest.exe
-} finally { Remove-Item Env:V140 -ErrorAction SilentlyContinue }
+} finally { Remove-Item Env:V150 -ErrorAction SilentlyContinue }
 ```
 
 Keep these tests sequential. They share mock ports 49331 and 50883. Run `lua adapter/test.lua` from the repository root for simulated callbacks. See [technical verification](docs/Technical-Verification.txt) for replay input requirements. Original recording samples are separate from source.

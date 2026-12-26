@@ -48,7 +48,7 @@ gs.VirtualStockSettings.StockLerpValue=1
 tick();tick();tick()
 hooks.ReceiveRadialDamage(param(me),param(42))
 for i=1,50 do tick() end
-local expect={"READY U","RIFLE R","HIT U","KICK L","NEAR U","STOCK U","BLAST U","READY U"}
+local expect={"READY U","RIFLE R","HIT U","KICK L","BANG F","STOCK U","BLAST U","READY U"}
 assert(#lines==#expect,"event count "..#lines)
 for i,k in ipairs(expect) do assert(lines[i]:match("^GRV2 %d+ "..i.." "..k.."\n$"),lines[i]) end
 print("PASS adapter event types, local-only filters, suppression, distance, stock edge and heartbeat")
@@ -196,3 +196,48 @@ assert(#lines==n)
 fly(140); fly(140)
 check(n,"WHIZ FR")
 print("PASS shoulder and HVT grip lifecycle, movement, displacement, release, gear, aim, weapon families, flyby range, direction and deduplication")
+
+-- Unknown fire hand needs two recent, readable grip lists and a unique receiver.
+tick()
+event(function() fired("Rifle",2) end,"RIFLE U")
+local rightEntries={}
+local rightController=asset("GripMotionControllerComponent")
+rightController.GrippedObjects=array(rightEntries)
+me.RightMotionController=rightController
+tick()
+event(function() fired("Rifle",2) end,"SUPPRESSED L")
+rightEntries[1]={GrippedObject=weapon}
+tick()
+event(function() fired("Rifle",2) end,"RIFLE U")
+entries[1]=nil
+tick()
+event(function() fired("Pistol",2) end,"SUPPRESSED R")
+tick()
+event(function() fired("Pistol",0) end,"PISTOL L")
+print("PASS unknown fire hand, unique receiver left/right, shared receiver and explicit hand precedence")
+
+local function spawn(id,loc)
+    hooks.SpawnSystemAtLocation(nil,nil,param(asset("NS_Explosion_Small_"..id)),param(loc))
+end
+n=#lines
+spawn("9bang",v(1241,60,100))
+spawn("Flashbang",v(40,60,1301))
+spawn("Flashbang",v(0/0,80,100))
+spawn("Other",v(130,150,100))
+spawn("Grenade",nil)
+assert(n==#lines)
+event(function() spawn("9bang",v(1240,60,100)) end,"BANG F")
+spawn("9bang",v(1230,60,100))
+assert(#lines==n+1)
+event(function() spawn("9bang",v(240,-140,100)) end,"BANG FL")
+event(function() spawn("Flashbang",v(-160,260,100)) end,"FLASHBANG BR")
+event(function() spawn("Grenade",v(-160,-140,100)) end,"NEAR BL")
+event(function() spawn("DoorBreach",v(40,260,100)) end,"NEAR U")
+tick()
+event(function() spawn("9bang",v(1240,60,100)) end,"BANG F")
+me.GetActorRightVector=nil
+event(function() spawn("Flashbang",v(140,80,100)) end,"FLASHBANG U")
+local bangs=count("BANG")
+for i=1,35 do tick() end
+assert(count("BANG")==bangs)
+print("PASS Niagara range, finite coordinates, sectors, fallback, duplicate rejection and observed accents only")

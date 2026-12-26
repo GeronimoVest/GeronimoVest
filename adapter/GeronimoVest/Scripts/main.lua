@@ -1,4 +1,4 @@
--- GeronimoVest 1.4.0. Optional read-only gameplay event adapter for UE4SS.
+-- GeronimoVest 1.5.0. Optional read-only gameplay event adapter for UE4SS.
 -- No game object properties are assigned. No access to remote player state is needed.
 local root = os.getenv and os.getenv("LOCALAPPDATA")
 if not root or root == "" then
@@ -229,6 +229,13 @@ hook("/Script/Engine.PlayerController:PlayHapticEffect",function(self, effect, h
     if not kind then return end
     local h = hand:get()
     local side=h == 0 and "L" or h == 1 and "R" or "U"
+    -- An unspecified hand can be refined only when both recent grip
+    -- scans succeeded and exactly one controller holds a valid receiver.
+    -- Never substitute a guess for an explicit local haptic hand.
+    if side=="U" and hands.L and hands.R and clock-gripTick<=.05 then
+        if exists(hands.L.gun) and not hands.R.gun then side="L"
+        elseif exists(hands.R.gun) and not hands.L.gun then side="R" end
+    end
     local state=hands[side]
     if state and exists(state.gun) then
         local ok,detail=pcall(profile,state.gun)
@@ -320,11 +327,30 @@ hook("/Script/Engine.Character:PlayAnimMontage",function(self,montage) kick(self
 hook("/Script/Engine.AnimInstance:Montage_Play",function(self,montage)
     kick(self:get():TryGetPawnOwner(),montage)
 end)
-local blasts = {NS_Explosion_Small_Grenade=true, NS_Explosion_Small_Flashbang=true,
-                NS_Explosion_Small_DoorBreach=true, NS_Explosion_Small_9bang=true}
+local blasts = {
+    NS_Explosion_Small_Grenade="NEAR", NS_Explosion_Small_DoorBreach="NEAR",
+    NS_Explosion_Small_Flashbang="FLASHBANG", NS_Explosion_Small_9bang="BANG"
+}
+-- One observed spawn can yield at most one accent. The asset name does
+-- not predict a burst count or spacing. Dedupe only very close copies.
+local recentSpawns={}
 hook("/Script/Niagara.NiagaraFunctionLibrary:SpawnSystemAtLocation",function(_, context, system, location)
-    if not blasts[name(system:get())] or not localPawn(pawn) then return end
-    local p, q = pawn:K2_GetActorLocation(), location:get()
-    local dx,dy,dz = p.X-q.X, p.Y-q.Y, p.Z-q.Z
-    if dx*dx + dy*dy + dz*dz <= 1200*1200 then emit("NEAR","U",0.20) end
+    local kind=blasts[name(system:get())]
+    if not kind or not localPawn(pawn) then return end
+    local x,y,z=vectorParam(location)
+    local px,py,pz=xyz(optional(pawn,"K2_GetActorLocation"))
+    if not x or not px or (x-px)^2+(y-py)^2+(z-pz)^2>1200^2 then return end
+    local actor=pawn:GetAddress()
+    for i=#recentSpawns,1,-1 do
+        local prev=recentSpawns[i]
+        if actor~=prev.actor or clock-prev.time>=.08 then
+            table.remove(recentSpawns,i)
+        elseif prev.kind==kind and (x-prev.x)^2+(y-prev.y)^2+(z-prev.z)^2<=25^2 then
+            return
+        end
+    end
+    if #recentSpawns>=16 then table.remove(recentSpawns,1) end
+    recentSpawns[#recentSpawns+1]={actor=actor,time=clock,kind=kind,x=x,y=y,z=z}
+    local ok,side=pcall(sector,pawn,location,nil,1200)
+    emit(kind,ok and side or "U",0)
 end)

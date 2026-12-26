@@ -10,7 +10,7 @@ static int instance, action, action2, counter, queries;
 static Result status;
 Result apply(Handle, const Action*, const Vibration*) { ++counter; return status; }
 Result suggest(Handle, const Profile*) { return status; }
-static int gripLeft, gripRight, gripBoth, trigger, rejected, reads;
+static int gripLeft, gripRight, gripBoth, trigger, triggerBoth, triggerR, rejected, reads;
 static FloatState analog{24,&instance,1.0f,0,1234567890123LL,1};
 static BooleanState digital{23,&instance,1,1,9876543210123LL,1};
 Result readFloat(Handle session,const Action *info,FloatState *out) {
@@ -38,7 +38,8 @@ Result intern(Handle, const char *p, Path *v) {
         "/user/hand/left/output/haptic", "/user/hand/right/output/haptic",
         "/user/hand/left/input/squeeze/value", "/user/hand/right/input/squeeze/value",
         "/user/hand/left/input/squeeze/click", "/user/hand/right/input/squeeze/click",
-        "/user/hand/left/input/trigger/value"
+        "/user/hand/left/input/trigger/value", "/user/hand/right/input/trigger/value",
+        "/user/hand/left/input/trigger/click", "/user/hand/right/input/trigger/click"
     };
     Path id=0;
     for(auto path:paths) {
@@ -102,8 +103,9 @@ void testGrip(const Request &r,Handle h,bool recreated) {
             out.changed==digital.changed && out.lastChange==digital.lastChange && out.active==digital.active);
     };
 
-    Pair pairs[]={{&gripLeft,5},{&gripRight,8},{&gripBoth,7},{&gripBoth,6},{&trigger,9}};
-    Profile profile{51,nullptr,43,5,pairs};
+    Pair pairs[]={{&gripLeft,5},{&gripRight,8},{&gripBoth,7},{&gripBoth,6},{&trigger,9},
+                  {&triggerBoth,9},{&triggerBoth,10},{&triggerR,12}};
+    Profile profile{51,nullptr,43,8,pairs};
     if(recreated) {
         // Reusing the same handles must not retain bindings or a pressed state.
         sampleFloat(&gripLeft,1,1);
@@ -123,7 +125,13 @@ void testGrip(const Request &r,Handle h,bool recreated) {
     sampleFloat(&gripLeft,1,1);
     status=0;
     sampleFloat(&rejected,1,1);
+    sampleFloat(&trigger,2,1); // wrong hand
+    sampleFloat(&triggerBoth,0,1); // unknown hand on a shared trigger
+    sampleFloat(&trigger,1,0.5f);
+    sampleBoolean(&triggerR,1,1);
+    status=-7;
     sampleFloat(&trigger,1,1);
+    status=0;
     sampleFloat(&action,1,1); // Haptics output only
     sampleFloat(&gripLeft,2,1);
     sampleFloat(&gripLeft,99,1);
@@ -135,6 +143,31 @@ void testGrip(const Request &r,Handle h,bool recreated) {
     sampleFloat(&gripLeft,1,0.5f);
     expect(nullptr);
 
+    sampleFloat(&trigger,0,0.8f);
+    sampleBoolean(&triggerR,2,1);
+    expect("GRV1 TRIGGER L DOWN");
+    expect("GRV1 TRIGGER R DOWN");
+    sampleFloat(&triggerBoth,1,0);
+    sampleFloat(&trigger,1,0.5f);
+    expect(nullptr);
+    sampleFloat(&trigger,1,1);
+    sampleBoolean(&triggerR,2,1);
+    expect("GRV1 TRIGGER L HOLD");
+    expect("GRV1 TRIGGER R HOLD");
+    sampleFloat(&trigger,1,0.1f);
+    digital.active=0;
+    sampleBoolean(&triggerR,2,1);
+    digital.active=1;
+    expect("GRV1 TRIGGER L UP");
+    expect("GRV1 TRIGGER R UP");
+    sampleFloat(&triggerBoth,2,0.95f);
+    sampleFloat(&triggerBoth,2,0.0f);
+    sampleFloat(&triggerBoth,1,0.75f);
+    sampleFloat(&triggerBoth,1,0.1f);
+    expect("GRV1 TRIGGER R DOWN");
+    expect("GRV1 TRIGGER R UP");
+    expect("GRV1 TRIGGER L DOWN");
+    expect("GRV1 TRIGGER L UP");
     sampleFloat(&gripLeft,0,0.9f);
     sampleFloat(&gripLeft,0,0); // Bounce
     sampleFloat(&gripLeft,0,0.9f);
@@ -193,7 +226,7 @@ void testGrip(const Request &r,Handle h,bool recreated) {
     expect("GRV1 GRIP L DOWN");
     expect(nullptr);
     // Replacing the profile removes its held action and the ambiguity.
-    alternate[0]={&rejected,9};
+    alternate[0]={&rejected,13}; // unrelated binding
     other.count=1;
     assert(!bindActions(h,&other));
     sampleBoolean(&rejected,1,1);

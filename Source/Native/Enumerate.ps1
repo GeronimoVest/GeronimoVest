@@ -21,7 +21,7 @@ public class CheckLayer {
         for(int i=0;i<n;i++){
           var s=Marshal.PtrToStringAnsi(p+i*544+16);
           Console.WriteLine(s);
-          if(s=="XR_APILAYER_LOCAL_geronimo_v140")return;
+          if(s=="XR_APILAYER_LOCAL_geronimo_v150")return;
         }
         throw new Exception("Layer missing");
       }finally{Marshal.FreeHGlobal(p);}

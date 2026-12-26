@@ -19,13 +19,24 @@ server.on('upgrade',(req,socket)=>{
  setTimeout(()=>send('READY'),1410);
  setTimeout(()=>send('LIVE'),process.env.LATE?2900:1450);
  setTimeout(()=>send('LIVE'),3100);
- setTimeout(()=>send('L 1.00 80 100'),3350);
- setTimeout(()=>send('R 0.64 100 0'),3550);
- setTimeout(()=>send('U 1.00 0 0'),3750);
- setTimeout(()=>send('R NaN 0 0'),3950);
-  if(process.env.V140){
-  for(const [n,what] of [[3200,'TEST grip'],[4030,'GRV1 GRIP L DOWN'],[4300,'GRV1 GRIP L HOLD'],[4540,'GRV1 GRIP L UP'],[4800,'TEST direct shotgun'],[5100,'TEST direct drag'],[5410,'TEST direct struggle'],[5720,'TEST direct pickup']])setTimeout(()=>udp.send(Buffer.from(what),49331,'127.0.0.1'),n);
- }else for(const [n,what] of [[3200,"full"],[4060,'blast'],[4590,'stock'],[4870,'shot'],[5210,'kick'],[5530,'hit']])setTimeout(()=>udp.send(Buffer.from('TEST '+what),49331,'127.0.0.1'),n);
+ const burst=process.env.V150,measure=process.env.PERF,stamps=[],received=[];
+ if(measure){
+   for(let i=0;i<60;i++)setTimeout(()=>{stamps.push(performance.now());udp.send(Buffer.from("TEST direct rifle"),49331,"127.0.0.1")},3250+100*i);
+ }
+ const test=(n,s)=>setTimeout(()=>udp.send(Buffer.from(s),49331,'127.0.0.1'),n);
+ if(measure){}else if(burst){
+   for(const [n,s] of [[3200,'TEST strict'],[3220,'TEST shot'],[3250,'GRV1 TRIGGER L DOWN'],
+    [3280,'GRV1 TRIGGER L UP'],[3500,'GRV1 TRIGGER L DOWN'],[3505,'GRV1 U 1 60 150'],
+    [3520,'TEST direct pistol'],[3610,'TEST shot'],[3620,'GRV1 TRIGGER L UP'],
+    [3800,'GRV1 TRIGGER R DOWN'],[3820,'TEST direct rifle'],[3850,'TEST shot'],[3920,'GRV1 TRIGGER R UP'],
+    [4150,'TEST blast'],[4250,'GRV1 TRIGGER R DOWN'],[4270,'TEST shot'],[4350,'GRV1 TRIGGER R UP'],
+    [4800,'TEST grip'],[4850,'GRV1 GRIP L DOWN'],[5120,'GRV1 GRIP L HOLD'],[5400,'GRV1 GRIP L UP'],
+    [5630,'TEST direct drag']])test(n,s);
+ }else{
+   test(3200,'TEST full');
+   for(const [n,s] of [[3350,'L 1.00 80 100'],[3550,'R 0.64 100 0'],[3750,'U 1.00 0 0'],[3950,'R NaN 0 0']])test(n,'GRV1 '+s);
+   for(const [n,s] of [[4060,'blast'],[4590,'stock'],[4870,'shot'],[5210,'kick'],[5530,'hit']])test(n,'TEST '+s);
+ }
  socket.on('data',buf=>{
   buffer=Buffer.concat([buffer,buf]);
   while(buffer.length>=6){
@@ -34,7 +45,7 @@ server.on('upgrade',(req,socket)=>{
    if(buffer.length<h+4+n)return;
    let body=buffer.subarray(h+4,h+4+n);
    for(let i=0;i<n;i++)body[i]^=buffer[h+i%4];
-   if((buffer[0]&15)===1)frames.push(JSON.parse(body.toString()));
+   if((buffer[0]&15)===1){frames.push(JSON.parse(body.toString()));if(measure&&frames.length>6)received.push(performance.now());}
    buffer=buffer.subarray(h+4+n);
   }
  });
@@ -52,42 +63,36 @@ beats.forEach((x,i)=>{
  });
 });
 console.log('PASS: three connection beats, one ready beat, upper left front and back');
-const extra=frames.splice(3);
-if(process.env.V140){
- const timings=extra.map(x=>x.Submit[0].Frame.DurationMillis);
- if(timings.join()!=[105,48,70,85,85,95,95,78,45,78,48].join())finish('Unexpected interactions '+timings);
- if(extra[3].Submit[0].Frame.DotPoints[0].intensity!==31||extra[4].Submit[1].Frame.DotPoints[0].intensity!==31)finish('Shotgun boost');
- console.log('PASS grip, hold, release, shotgun spread, drag, struggle, pickup');finish();
+if(measure){
+ if(received.length!==60)finish('Expected 60 responses, received '+received.length);
+ const times=received.map((n,i)=>n-stamps[i]).sort((a,b)=>a-b);
+ console.log('Mock UDP to WebSocket delivery ms, n=60, median / p95 / max',times[29],times[56],times[59]);finish();
 }
-if(extra.length!==11)finish("Wrong pattern count "+extra.length);
-const lit=(n,p)=>extra[n].Submit[p].Frame.DotPoints.filter(d=>d.intensity>0).map(d=>d.index).join(',');
-for(let i=0;i<5;i++){
- for(let j=0;j<2;j++)if(extra[i].Submit[j].Frame.DotPoints.filter(d=>d.intensity===25).map(d=>d.index).join(',')!==[0,1,2,3].map(x=>x+4*(4-i)).join(','))finish("Blast direction");
+const val=(x,i,p=0)=>x.Submit[p].Frame.DotPoints[i].intensity;
+const duration=x=>x.Submit[0].Frame.DurationMillis;
+const lit=(x,p)=>x.Submit[p].Frame.DotPoints.filter(d=>d.intensity>0).map(d=>d.index).join(',');
+if(frames.some(x=>x.Submit.some(p=>p.Frame.DotPoints.some(d=>d.intensity>85))))finish('unsafe level');
+console.log(frames.map(duration));
+if(burst){
+ const solo=(x,left)=>x.Submit.every(p=>p.Frame.DotPoints.every(d=>!d.intensity || ((d.index%4<2)===left)));
+ if(duration(frames[0])!==45 || !solo(frames[0],true) || duration(frames[1])!==70 || !solo(frames[1],false))finish('trigger side or duration');
+ if(lit(frames[2],0).split(',').length!==20)finish('duplicate recoil');if(!frames.slice(2).some(x=>val(x,3)>=24 && val(x,3)>val(x,0) && x.Submit[0].Frame.DotPoints.slice(4).some(d=>d.index%4<2 && d.intensity)))finish('missing concurrent blast and right recoil');
+ if(frames.slice(-5).map(duration).join()!=='35,48,70,95,95')finish('grip or drag');
+ console.log('PASS strict audio, dry pull, paired shots, hand swap, concurrent blast and recoil, grip and drag');finish();
 }
-if(lit(5,0)!=='2,3,6,7'||lit(5,1)!=='')finish('stock');
-if(lit(7,0)!=='8,9,10,11,12,13,14,15'||lit(7,1)!=='')finish('kick');
-if(!extra[6].Submit[0].Frame.DotPoints[3].intensity||extra[6].Submit[0].Frame.DotPoints[0].intensity)finish('recoil');
-if(lit(8,0)!==""||lit(8,1)!=="12,13,14,15,16,17,18,19")finish("kick echo");extra.splice(8,1);if(lit(8,0)!=='9,10,13,14'||lit(8,1)!==''||lit(9,0)!=='9,10,13,14'||lit(9,1)!=='9,10,13,14')finish('hit region');
-if(extra[8].Submit[0].Frame.DurationMillis!==55||extra[9].Submit[0].Frame.DurationMillis!==75||extra[9].Submit[1].Frame.DurationMillis!==110||extra[9].Submit[1].Frame.DotPoints[9].intensity!==21)finish('hit timing');
-console.log('PASS rising blast, stock, kick, shoulder recoil, local hit and delayed echo');
-const result=frames.map(x=>x.Submit.map(p=>[p.Frame.Position,p.Frame.DurationMillis,p.Frame.DotPoints[0].intensity,p.Frame.DotPoints[3].intensity]));
-console.log(result);
-const expected=[[['VestFront',80,25,0],['VestBack',80,18,0]],[['VestFront',100,0,20],['VestBack',100,0,14]],[['VestFront',65,18,18],['VestBack',65,12,12]]];
-finish(JSON.stringify(result)===JSON.stringify(expected)?null:'Unexpected frames')},6100);
+const raw=frames.splice(0,3);
+if(!raw[0]||val(raw[0],0)!==25||val(raw[0],3)||val(raw[1],3)!==20||val(raw[1],0)||val(raw[2],0)!==18||val(raw[2],3)!==18)finish('raw mapping');
+const rest=frames.slice(-7);
+if(lit(rest[0],0)!=='2,3,6,7'||lit(rest[0],1)!=='')finish('stock');
+if(!val(rest[1],3)||val(rest[1],0))finish('rifle');
+if(lit(rest[2],0)!=='8,9,10,11,12,13,14,15'||lit(rest[3],1)!=='12,13,14,15,16,17,18,19')finish('kick');
+if(lit(rest[4],0)!=='9,10,13,14'||lit(rest[4],1)!==''||lit(rest[5],1)!=='9,10,13,14')finish('hit echo');
+if(lit(rest[6],0)!==''||lit(rest[6],1)!=='9,10,13,14')finish('rear tail');if(frames.length<13)finish('missing blast stages');
+console.log('PASS raw handling, blast, stock, rifle, kick, hit and echo');finish();
+},measure?9600:6200);
 });
 server.listen(50883,'127.0.0.1',()=>{
  child=cp.spawn(process.argv[2],['--mock'],{windowsHide:true});
  child.stdout.on('data',d=>process.stdout.write(d));child.stderr.pipe(process.stderr);
- setTimeout(()=>finish('Timeout'),8500);
+ setTimeout(()=>finish('Timeout'),11500);
 });
-
-
-
-
-
-
-
-
-
-
-

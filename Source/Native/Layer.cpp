@@ -18,6 +18,7 @@ BeginSession beginSession;
 Handle active;
 Path left, right, leftOutput, rightOutput;
 Path leftValue, rightValue, leftClick, rightClick;
+Path leftTrigger, rightTrigger, leftTriggerClick, rightTriggerClick;
 SOCKET sender = INVALID_SOCKET;
 sockaddr_in endpoint{};
 SRWLOCK bindings = SRWLOCK_INIT;
@@ -25,15 +26,16 @@ struct Mapping { Handle action; int mask; };
 Mapping known[64]{};
 
 // An action may be suggested for different controls across profiles. Store
-// only the action/profile and squeeze mask (zero vetoes an ambiguous action).
-// Build a small squeeze-only lookup at suggestion time, never on a frame.
+// a four-bit mask: squeeze L/R = 1/2 and trigger L/R = 4/8.
+// Reject unrelated and mixed controls, never guess a hand for shared triggers.
 struct Candidate { Handle action; Path profile; int mask; };
 Candidate candidates[2048]{};
-size_t candidateCount, gripCount;
+size_t candidateCount, inputCount;
 bool overflow;
-Mapping grips[64]{};
-struct GripState { Handle owner; ULONGLONG edge, pulse; };
-GripState hands[3]{}; // left, right, aggregate with unknown hand
+Mapping inputs[64]{};
+struct PressState { Handle owner; ULONGLONG edge, pulse; };
+PressState triggers[2]{};
+PressState hands[3]{}; // left, right, aggregate with unknown hand
 
 bool isGame() {
     wchar_t path[2048];
@@ -67,6 +69,7 @@ Result startSession(Handle session,const void *info) {
     if(result==0) {
         AcquireSRWLockExclusive(&bindings);
         memset(hands,0,sizeof hands);
+        memset(triggers,0,sizeof triggers);
         ReleaseSRWLockExclusive(&bindings);
         post("GRV1 LIVE");
     }
@@ -84,41 +87,49 @@ Result shutdownInstance(Handle instance) {
         }
         AcquireSRWLockExclusive(&bindings);
         memset(known,0,sizeof(known));
-        candidateCount=gripCount=0;
+        candidateCount=inputCount=0;
         overflow=false;
         memset(hands,0,sizeof hands);
+        memset(triggers,0,sizeof triggers);
         leftValue=rightValue=leftClick=rightClick=0;
+        leftTrigger=rightTrigger=leftTriggerClick=rightTriggerClick=0;
         left=right=leftOutput=rightOutput=0;
         ReleaseSRWLockExclusive(&bindings);
     }
     return result;
 }
-int squeezeMask(Path path) {
+int bindingMask(Path path) {
     if(!path) return 0;
+    if(path==leftTrigger || path==leftTriggerClick) return 4;
+    if(path==rightTrigger || path==rightTriggerClick) return 8;
     if(path==leftValue || path==leftClick) return 1;
     if(path==rightValue || path==rightClick) return 2;
     return 0;
 }
-int gripMask(Handle action) {
-    for(size_t i=0;i<gripCount;i++) if(grips[i].action==action) return grips[i].mask;
+int inputMask(Handle action) {
+    for(size_t i=0;i<inputCount;i++) if(inputs[i].action==action) return inputs[i].mask;
     return 0;
 }
-void refreshGrips() {
-    gripCount=0;
+void refreshInputs() {
+    inputCount=0;
     // Incomplete suggestions could hide an unrelated binding. Fail closed.
-    if(!overflow) for(size_t i=0;i<candidateCount && gripCount<_countof(grips);i++) {
+    if(!overflow) for(size_t i=0;i<candidateCount && inputCount<_countof(inputs);i++) {
         const auto &c=candidates[i];
-        if(!c.mask || gripMask(c.action)) continue;
+        if(!c.mask || inputMask(c.action)) continue;
         int mask=c.mask;
         for(size_t j=0;j<candidateCount;j++) if(candidates[j].action==c.action) {
             if(!candidates[j].mask) { mask=0; break; }
             mask|=candidates[j].mask;
         }
-        if(mask) grips[gripCount++]={c.action,mask};
+        if(mask && !((mask&3) && (mask&12))) inputs[inputCount++]={c.action,mask};
+    }
+    for(int i=0;i<2;i++) {
+        auto &hand=triggers[i];
+        if(hand.owner && !(inputMask(hand.owner)&(4<<i))) hand={};
     }
     for(int i=0;i<3;i++) {
         auto &hand=hands[i];
-        if(hand.owner && (gripMask(hand.owner)&(i+1))!=(i+1)) hand={};
+        if(hand.owner && (inputMask(hand.owner)&(i+1))!=(i+1)) hand={};
     }
 }
 Result remember(Handle instance,const Profile *p) {
@@ -135,7 +146,7 @@ Result remember(Handle instance,const Profile *p) {
         int mask=pair.binding==leftOutput ? 1 : pair.binding==rightOutput ? 2 : 0;
         if(!mask) {
             if(candidateCount<_countof(candidates))
-                candidates[candidateCount++]={pair.action,p->path,squeezeMask(pair.binding)};
+                candidates[candidateCount++]={pair.action,p->path,bindingMask(pair.binding)};
             else overflow=true;
             continue;
         }
@@ -145,49 +156,55 @@ Result remember(Handle instance,const Profile *p) {
             break;
         }
     }
-    refreshGrips();
+    refreshInputs();
     ReleaseSRWLockExclusive(&bindings);
     return result;
 }
 
 // Called under bindings only after the runtime filled a successful result.
 // Hold pulses follow game polling, with no extra OpenXR calls or timer thread.
-template<class T> const char *gripEvent(const Action *a,const ActionState<T> *state) {
-    int mask=gripMask(a->action);
+template<class T> const char *inputEvent(const Action *a,const ActionState<T> *state) {
+    int mask=inputMask(a->action);
+    const bool trigger=(mask&12)!=0;
+    if(trigger) mask>>=2;
     if(a->hand) mask&=a->hand==left ? 1 : a->hand==right ? 2 : 0;
-    if(!mask) return nullptr;
+    if(!mask || (trigger && mask==3)) return nullptr;
 
-    auto &hand=hands[mask-1];
-    // Another binding's idle sample must not release a held squeeze.
+    static constexpr const char *messages[][3]={
+        {"GRV1 GRIP L DOWN","GRV1 GRIP L UP","GRV1 GRIP L HOLD"},
+        {"GRV1 GRIP R DOWN","GRV1 GRIP R UP","GRV1 GRIP R HOLD"},
+        {"GRV1 GRIP U DOWN","GRV1 GRIP U UP","GRV1 GRIP U HOLD"},
+        {"GRV1 TRIGGER L DOWN","GRV1 TRIGGER L UP","GRV1 TRIGGER L HOLD"},
+        {"GRV1 TRIGGER R DOWN","GRV1 TRIGGER R UP","GRV1 TRIGGER R HOLD"}
+    };
+    const auto &event=messages[(trigger ? 3 : 0)+mask-1];
+    auto &hand=trigger ? triggers[mask-1] : hands[mask-1];
+    // Another binding's idle sample must not release a held control.
     if(hand.owner && hand.owner!=a->action) return nullptr;
     if(!state->active) {
-        if(hand.owner) hand={};
-        return nullptr;
+        if(!hand.owner) return nullptr;
+        hand={};
+        return trigger ? event[1] : nullptr;
     }
     const float value=static_cast<float>(state->current);
     if(!(value>=0 && value<=1)) return nullptr;
     const bool down=hand.owner ? value>0.35f : value>=0.65f;
     const auto now=GetTickCount64();
-    static constexpr const char *messages[][3]={
-        {"GRV1 GRIP L DOWN","GRV1 GRIP L UP","GRV1 GRIP L HOLD"},
-        {"GRV1 GRIP R DOWN","GRV1 GRIP R UP","GRV1 GRIP R HOLD"},
-        {"GRV1 GRIP U DOWN","GRV1 GRIP U UP","GRV1 GRIP U HOLD"}
-    };
     if(down!=(hand.owner!=nullptr)) {
-        if(hand.edge && now-hand.edge<40) return nullptr;
+        if(!trigger && hand.edge && now-hand.edge<40) return nullptr;
         hand={down ? a->action : nullptr,now,now};
-        return messages[mask-1][down ? 0 : 1];
+        return event[down ? 0 : 1];
     }
-    if(down && now-hand.pulse>=900) {
+    if(down && now-hand.pulse>=(trigger ? 120ULL : 900ULL)) {
         hand.pulse=now;
-        return messages[mask-1][2];
+        return event[2];
     }
     return nullptr;
 }
 template<class T> Result observe(Result result,const Action *a,const ActionState<T> *state) {
     if(result!=0 || !a || !a->action || !state || sender==INVALID_SOCKET) return result;
     AcquireSRWLockExclusive(&bindings);
-    const char *event=gripEvent(a,state);
+    const char *event=inputEvent(a,state);
     ReleaseSRWLockExclusive(&bindings);
     if(event) post(event);
     return result;
@@ -272,6 +289,10 @@ Result createInstance(const void *info,const Chain *chain,Handle *out) {
         if(intern(h,"/user/hand/right/input/squeeze/value",&rightValue)!=0) rightValue=0;
         if(intern(h,"/user/hand/left/input/squeeze/click",&leftClick)!=0) leftClick=0;
         if(intern(h,"/user/hand/right/input/squeeze/click",&rightClick)!=0) rightClick=0;
+        if(intern(h,"/user/hand/left/input/trigger/value",&leftTrigger)!=0) leftTrigger=0;
+        if(intern(h,"/user/hand/right/input/trigger/value",&rightTrigger)!=0) rightTrigger=0;
+        if(intern(h,"/user/hand/left/input/trigger/click",&leftTriggerClick)!=0) leftTriggerClick=0;
+        if(intern(h,"/user/hand/right/input/trigger/click",&rightTriggerClick)!=0) rightTriggerClick=0;
     }
     active=h;
     begin();

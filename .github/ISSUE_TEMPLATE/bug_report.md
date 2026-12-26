@@ -16,6 +16,8 @@ Describe the action, what you expected to feel and what happened.
 - Windows build, GERONIMO build and OpenXR runtime
 - Controller, vest model and bHaptics Player version
 - Master strength, weapon override, audio, Flash assist, Grip assist and adapter status
+- For recoil, include firing hand, Calibration trigger indication, hand lock, stock side, trigger filtering and raw rumble setting
+- For explosions, include Dynamic blasts, retrigger interval and approximate number of bangs heard and felt
 
 ## Reproduction
 
@@ -25,4 +27,4 @@ Describe the action, what you expected to feel and what happened.
 
 ## Diagnostics
 
-Paste a few redacted rows with source, event, result and delay. Say whether the effect was absent, filtered or submitted without a felt pulse. Include whether the issue occurred during solo play, simulation or replay.
+Use **Diagnostics → Export log** and paste only a few redacted rows with source, event, result and delay. Say whether the effect was absent, filtered or submitted without a felt pulse. Include whether the issue occurred during solo play, simulation or replay.

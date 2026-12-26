@@ -1,4 +1,4 @@
-# GeronimoVest 1.4.0 optional game event adapter
+# GeronimoVest 1.5.0 optional game event adapter
 
 This experimental Lua mod listens for Unreal gameplay calls and sends short text records to GeronimoVest on this PC. It does not sample audio. The adapter does not install UE4SS or edit game settings. The callback logic was exercised against simulated game objects in LuaJIT. Real callbacks, multiplayer behavior and physical vest response have not been verified. A hook that registers may never fire in a given build.
 
@@ -6,7 +6,7 @@ This experimental Lua mod listens for Unreal gameplay calls and sends short text
 
 1. Close GERONIMO. Use a game-compatible UE4SS runtime only where mods are allowed. Start with solo play. The [community guide](https://github.com/Krisz223/geronimo-mods/blob/master/MODDING.md) describes the special UE 5.7 setup for GERONIMO. [GerMODimo](https://github.com/Krisz223/germodimo) is a third-party option. Its runtime is separate from this package.
 2. In a compatible setup, copy the entire GeronimoVest folder beside this file into the active UE4SS Mods folder. The resulting path should end in Geronimo/Binaries/Win64/ue4ss/Mods/GeronimoVest/Scripts/main.lua. Preserve any existing version separately first.
-3. Enable GeronimoVest in the mod manager or add a single line containing `GeronimoVest : 1` to the active Mods/mods.txt, preserving all other entries. If using a manager with drag-and-drop installation, use the [GeronimoVest-UE4SS-1.4.0.zip release asset](https://github.com/GeronimoVest/GeronimoVest/releases/download/v1.4.0/GeronimoVest-UE4SS-1.4.0.zip) instead of copying the mod manually.
+3. Enable GeronimoVest in the mod manager or add a single line containing `GeronimoVest : 1` to the active Mods/mods.txt, preserving all other entries. If using a manager with drag-and-drop installation, use the `GeronimoVest-UE4SS-1.5.0.zip` package if provided instead of copying the mod manually.
 4. Start bHaptics Player, connect your vest, start the GeronimoVest bridge and enter a solo level. A local player tick should produce a READY record about every five seconds of gameplay. READY confirms the adapter is running. Check each event separately.
 5. With the game closed, disable the mod in your manager or change its line to `GeronimoVest : 0`. You may remove only the GeronimoVest mod folder and its event file. Keep any shared runtime and other mods intact.
 
@@ -18,11 +18,11 @@ Open PowerShell after entering a level and run the following command.
 Get-Content -LiteralPath "$env:LOCALAPPDATA\Geronimo\Saved\GeronimoVest.events" -Tail 12 -Wait
 ```
 
-Ctrl+C stops monitoring. Each line contains GRV2, Unix time in seconds, sequence number, event and side. It contains no raw audio. The append-only file may be deleted between sessions. Only a matching event line confirms the corresponding cue was detected. Use the matching 1.4.0 bridge to recognize the new event names.
+Ctrl+C stops monitoring. Each line contains GRV2, Unix time in seconds, sequence number, event and side. It contains no raw audio. The append-only file may be deleted between sessions. Only a matching event line confirms the corresponding cue was detected. Use the matching 1.5.0 bridge to recognize the new event names.
 
 | Event | Source and limitations |
 | --- | --- |
-| PISTOL, RIFLE, SHOTGUN | Local controller PlayHapticEffect with Haptic_Fire_Pistol, Haptic_Fire_Rifle or Haptic_Fire_Shotgun. The first hand reported in a 35 ms window wins. Controller haptics may need to be enabled. |
+| PISTOL, RIFLE, SHOTGUN | Local controller PlayHapticEffect with Haptic_Fire_Pistol, Haptic_Fire_Rifle or Haptic_Fire_Shotgun. The first local fire callback in a 35 ms window wins. If its hand is unknown, both recent grip scans must be available and only one controller may hold a recognized receiver to infer a side. Otherwise the adapter leaves it unknown. Controller haptics may need to be enabled. |
 | SMG, PRECISION, SUPPRESSED | Optional refinement of the local fire event using the firing hand's held receiver, exposed data asset names and muzzle metadata. MP5 and MP7 map to SMG, G28, M110, SR25 and R700 to PRECISION. An MP5SD or a muzzle explicitly reporting a suppressor takes priority. If the game exposes only generic receiver data the base fire event remains. |
 | GRAB, RELEASE | A controller begins or ends a grip on BP_ShoulderGrabPoint, BP_AICharacter_Hostage or BP_AICharacter_HVT, directly or via a component's owner. Other interaction systems can bypass these grip lists. |
 | HOLD, DRAG | After 450 ms of contact, the adapter reports a steady grip approximately every 750 ms, or movement approximately every 340 ms if pawn speed exceeds 35 world units per second. Movement can include walking with a cooperative target. |
@@ -32,13 +32,17 @@ Ctrl+C stops monitoring. Each line contains GRV2, Unix time in seconds, sequence
 | WHIZ | A recognized spatial outdoor_supersonic_bulletby or whizz sound within 450 world units of the local pawn. Sector indicates approximate sound location. Audio components, indirect sound cues and other effects can bypass the two monitored sound calls. |
 | HIT | Positive point damage on the local BP_PlayerCharacter. General damage falls back to HIT U and can include non-bullet damage. |
 | BLAST | Positive radial damage on that local player. |
-| NEAR | A recognized grenade, flashbang, door breach or 9bang Niagara spawn within 1,200 world units of the pawn. This is a lighter environmental cue. It can occur without damage or alongside a BLAST. |
+| NEAR | A recognized grenade or door breach Niagara spawn near the local pawn. |
+| FLASHBANG | A nearby NS_Explosion_Small_Flashbang spawn. |
+| BANG | An observed NS_Explosion_Small_9bang spawn. One callback can produce at most one accent. A single spawn never schedules nine pulses. |
 | KICK | Local Fists_Kick_Front_L_Montage playback. This means the kick animation started. It does not prove a door was struck. |
 | STOCK | Observed virtual stock influence crossing 80 percent on a locally owned GunReceiver, rearmed below 25 percent or after release. This requires a compatible GetGSGun implementation and virtual stock settings. It is an estimate of shoulder engagement. |
 
 ### What the side means
 
-For shots, grips and aiming, L and R refer to the reported hand. KICK L identifies the left kick animation. U means unknown or unspecified. For HIT and WHIZ, F and B indicate central front or back. FL, FR, BL and BR indicate front left, front right, back left and back right from the wearer's perspective.
+For shots, grips and aiming, L and R refer to the reported or inferred hand. The bridge separately observes OpenXR trigger input when available. A trigger input alone does not confirm a shot. KICK L identifies the left kick animation. U means unknown or unspecified. For HIT, WHIZ, NEAR, FLASHBANG and BANG, F and B indicate central front or back. FL, FR, BL and BR indicate front left, front right, back left and back right from the wearer's perspective.
+
+The three Niagara cues require a recognized spawn within 1,200 world units of the local pawn. Same-kind spawns within 25 units and 80 ms of the first are treated as duplicates, which can merge closely spaced effects. These cues describe nearby effects and may accompany a separate BLAST damage report. Direction is estimated relative to the pawn. Missing axes, side-on locations and large height differences can yield U. If the game plays an entire sequence inside one Niagara system, the adapter sees only its initial spawn. Check the event file to distinguish observed spawns from audio estimates.
 
 Point damage uses the horizontal vector from the pawn origin to the reported world impact, projected onto the pawn's forward and right axes. A plausible offset takes precedence over the reported shot direction. The adapter uses a nearly normalized source direction as a fallback, following the [Unreal point damage event description](https://dev.epicgames.com/documentation/en-us/unreal-engine/API/Runtime/Engine/FPointDamageEvent) and [Actor callback parameter order](https://dev.epicgames.com/documentation/en-us/unreal-engine/python-api/class/Actor#unreal.Actor.receive_point_damage). Missing axes, invalid data or an ambiguous side-on impact can yield U. These are estimated sectors. A game's direction convention, collision geometry or differences between avatar and headset orientation can shift or reverse the result.
 

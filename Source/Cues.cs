@@ -15,12 +15,20 @@ public sealed class Cues
     int filteredCrack;
     double filteredEnergy, ridgeEnergy;
     int denseFrames;
+    public bool DynamicBlast=true;
+    public int BlastRetrigger=100, BlastPower=100;
+    int accentAge, accentCount, shotMute, tailWindow;
+    double accentEnergy,accentBass,accentBody,minEdge,accentFloor;
     string Explosion(double total)
     {
         bassAge=bassRun=filteredCrack=crack=click=thud=thudBody=rumble=0;
-        blastHold=96;stockHold=kickHold=34;
+        bool repeat=DynamicBlast && tailWindow>0;accentAge=0;
+        blastHold=DynamicBlast?Math.Max(6,Math.Min(18,12*BlastRetrigger/100)):96;
+        tailWindow=55;shotMute=DynamicBlast?5:26;
+        stockHold=kickHold=DynamicBlast?10:34;
+        BlastPower=DynamicBlast?(int)Math.Min(120,65+25*Math.Sqrt(total/Cutoff)):100;
         // Cue level only. The mix cannot identify actual distance or damage.
-        return total>=Cutoff ? "blast" : "near";
+        if(repeat)return "bang";return total>=Cutoff ? "blast" : "near";
     }
     public string Push(short[] samples)
     {
@@ -43,7 +51,7 @@ public sealed class Cues
             peak=Math.Max(peak,x*x);
         }
         if(shotHold>0) --shotHold;
-        if(blastHold>0) --blastHold;
+        if(blastHold>0) --blastHold; if(shotMute>0)--shotMute; if(tailWindow>0)--tailWindow;
         if(stockHold>0) --stockHold;
         if(kickHold>0) --kickHold;
         double last=priorEnergy;
@@ -53,6 +61,24 @@ public sealed class Cues
         olderHigh=priorHigh;
         priorHigh=high;
         priorEnergy=energy;
+
+        // A sharp rise in the lower mids and a sustained noisy bass wave can
+        // re-arm over a previous tail. Reject the bright, sharper muzzle crack.
+        if(DynamicBlast && blastHold==0 && shotHold==0){
+            if((accentAge==0||energy>accentEnergy*2) && energy>.10*Cutoff && energy>(tailWindow>0?1.55:10)*background &&
+               body>.22*energy && high<.085*energy && bright>.018*energy && edge<2.24*high){
+                accentFloor=background;minEdge=9;accentAge=4;accentCount=0;accentEnergy=accentBass=accentBody=0;
+            }
+            if(accentAge>0){
+                --accentAge;
+                if(energy>.05*Cutoff && high<.085*energy && edge<2.30*high){
+                    minEdge=Math.Min(minEdge,edge/high);++accentCount;accentEnergy+=energy;accentBass+=bass;accentBody+=body;
+                    if(accentCount>=3 && accentEnergy>1.63*Cutoff && accentEnergy>5.5*accentFloor && (minEdge<1.18 || (tailWindow==0 && accentEnergy>2.50*Cutoff)) && accentBass>.19*accentEnergy &&
+                       accentBody>.28*accentEnergy && bass>.20*energy && high<.020*energy)
+                        return Explosion(accentEnergy);
+                }else accentAge=0;
+            }
+        }else accentAge=0;
 
         // Confirm a short, bright mechanical click by its decay.
         if(opticHold>0)--opticHold;
@@ -118,7 +144,7 @@ public sealed class Cues
                 return "shot";
             }
         }
-        if(shotHold==0 && blastHold<71 && energy>.45 && energy>1.55*background &&
+        if(shotHold==0 && shotMute==0 && energy>.45 && energy>1.55*background &&
             high>4*noise && high>.035*energy && high<.14*energy && bright>.085*energy &&
             body>.13*energy && body<.52*energy && bass<.43*energy &&
             edge>1.36*high && edge<2.12*high){
@@ -130,7 +156,7 @@ public sealed class Cues
         if(crack>0)
         {
             --crack;
-            if(thudBody==0 && !(thud>0 && body>.35*energy && high<.034*energy) &&
+            if(thudBody==0 && !(thud>0 && body>.35*energy && high<.034*energy && (edge<2.35*high || bass<.36*energy || energy<.60*crackEnergy)) &&
                 bass>.23*energy && energy>.38*crackEnergy && high<.052*energy && high>.006*energy && edge>2.04*high && body<.45*energy)
             {
                 shotHold=7;
@@ -139,7 +165,7 @@ public sealed class Cues
                 return "shot";
             }
         }
-        if(shotHold==0 && blastHold<71 && energy>.12 && body>.14*energy &&
+        if(shotHold==0 && shotMute==0 && energy>.12 && body>.14*energy &&
             body<.51*energy && bright>.082*energy && high>.049*energy &&
             high<.21*energy && edge>1.96*high && bass<.18*energy &&
             ((attack && energy>background*1.30) || (stockHold>0 && energy>background*.9)))
@@ -202,12 +228,3 @@ public sealed class Cues
         return null;
     }
 }
-
-
-
-
-
-
-
-
-

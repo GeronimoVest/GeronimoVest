@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.5.0
+
+### Added
+
+- A Calibration tab with live trigger and grip indicators, firing-hand locks and four left/right pistol and rifle tests. The bridge uses supported OpenXR triggers to choose a side when a shot arrives.
+- Dynamic blast strength and repeat detection, separate Bang and Flashbang previews, and controls for pressure, rebound and retrigger interval.
+- Optional trigger filtering for audio recoil and an option to allow raw rumble alongside other inputs.
+- Independent General, X40 and Pro settings, plus text export of recent diagnostic events.
+
+### Changed
+
+- Pistol and rifle recoil stay on the firing side, including front-to-back travel. Rear strength starts at 45% for Rifle and 30% for Pistol.
+- A blast can overlap a shot. Each motor receives the stronger command. Same-side duplicate filtering and raw rumble suppression aim to reduce double pulses.
+- Pistol starts at 70%, SMG at 65%, Suppressed at 45%, Shotgun at 100% and Stock tap at 35%. Kick starts at 75%, Grab at 20%, Pickup at 30% and Hit echo at 85%. These are effect multipliers.
+- Dynamic mode starts with a 120 ms blast repeat interval. Turning it off restores the 960 ms interval. Neither value describes end-to-end latency.
+- The bridge keeps its settings under a separate 1.5.0 directory. First launch carries over a valid 1.4.0 master setting. Older snapshots remain untouched.
+- The complete bundle links to earlier 1.4.0 gameplay videos. Video files remain separate downloads.
+
+See the [upgrade instructions](RELEASE-NOTES.md) and [verification report](docs/Technical-Verification.txt) for setup and testing limits.
+
 ## 1.4.0
 
 Changes from 1.3.0 in the Windows bridge.
@@ -15,9 +35,9 @@ Changes from 1.3.0 in the Windows bridge.
 ### Changed
 
 - Kicks now add a lighter back pulse after the front impact.
-- Audio tuning targets short door impacts, repeated shots and quieter blasts. The [recorded sample comparison](docs/Technical-Verification.txt) describes the limits of that evidence.
+- Audio tuning targets short door impacts, repeated shots and quieter blasts. The [recorded sample comparison](https://github.com/GeronimoVest/GeronimoVest/blob/v1.4.0/docs/Technical-Verification.txt) describes the limits of that evidence.
 - The standard bridge continues to work without a mod runtime. Use the matching 1.4.0 adapter for new game event names.
 
 ### Verification limits
 
-Physical vest timing, live controller bindings, game callbacks and multiplayer behavior still require testing. See [release notes](RELEASE-NOTES.md).
+Physical vest timing, live controller bindings, game callbacks and multiplayer behavior still require testing. See [release notes](https://github.com/GeronimoVest/GeronimoVest/releases/tag/v1.4.0).

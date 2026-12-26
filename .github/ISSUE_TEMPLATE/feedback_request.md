@@ -10,7 +10,7 @@ Which game action, release, vest model and settings did you use? What does Diagn
 
 ## Desired response
 
-Describe the intended location, side, timing and strength relative to your current master level.
+Describe the intended location, side, timing and strength relative to your current master level. For recoil, compare the four Calibration tests with live shots. For blasts, identify the part you want changed, such as the initial impact, pressure, rebound or repeat timing.
 
 ## Comparison
 
