@@ -121,3 +121,11 @@ footer span { margin-right: auto }
   .video span { flex-wrap: wrap }
   .reports section { padding: 21px }
 }
+.feature { margin: 26px 0 42px; border: 1px solid #31444c; border-radius: 14px; overflow: hidden; background: var(--panel) }
+.feature video { display:block; width:100%; height:auto; aspect-ratio:16/9; background:#05090b }
+.feature-info { display:flex; flex-wrap:wrap; align-items:center; gap:14px; justify-content:space-between; padding:20px }
+.feature h3 { margin:0 0 4px; color:white }
+.feature details { padding:0 20px 18px }
+.feature summary { cursor:pointer; color:var(--mint); font-weight:600 }
+.feature details p { margin-top:12px }
+@media(max-width:540px){.feature .button{width:100%}.feature-info{padding:14px}.feature details{padding:0 14px 16px}}

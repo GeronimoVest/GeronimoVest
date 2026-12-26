@@ -13,7 +13,7 @@
 | File | What you get |
 | --- | --- |
 | [Standalone ZIP](https://github.com/GeronimoVest/GeronimoVest/releases/download/v1.4.0/GeronimoVest-1.4.0.zip) | Recommended for play. Windows bridge, audio helper, OpenXR layer, guides, source and optional Lua adapter. |
-| [Complete ZIP](https://github.com/GeronimoVest/GeronimoVest/releases/download/v1.4.0/GeronimoVest-1.4.0-Complete.zip) | Bridge package plus both gameplay videos. |
+| [Complete ZIP](https://github.com/GeronimoVest/GeronimoVest/releases/download/v1.4.0/GeronimoVest-1.4.0-Complete.zip) | Bridge package plus Club Cut and Crossfire. Magic Club is a separate download. |
 | [Source ZIP](https://github.com/GeronimoVest/GeronimoVest/releases/download/v1.4.0/GeronimoVest-1.4.0-Source.zip) | For developers. See [build instructions](CONTRIBUTING.md). |
 | [SHA256SUMS.txt](https://github.com/GeronimoVest/GeronimoVest/releases/download/v1.4.0/SHA256SUMS.txt) | Download checksums. See [security and local data](SECURITY.md). |
 
@@ -70,6 +70,12 @@ Open the [offline review](docs/GeronimoVest-1.4.0-Review.html) from the extracte
 | Forced exit | Follow [recovery instructions](docs/Installation.txt) before moving or deleting the folder. Keep unrelated OpenXR entries intact. |
 
 ## Gameplay videos
+
+**[Watch Magic Club on the website](https://geronimovest.github.io/GeronimoVest/#videos)** · [Download the second edit in 1080p60](https://github.com/GeronimoVest/GeronimoVest/releases/download/v1.4.0/GeronimoVest-Magic-Club-v2.mp4)
+
+The new 50-second cut pairs each gunshot with the firing sequence. The original vest indicators appear at upper left. Lower diagrams simulate v1.4.0 feedback. Contains loud gunfire and flashes.
+
+[![Magic Club gameplay](docs/images/magic-club.jpg)](https://geronimovest.github.io/GeronimoVest/#videos)
 
 | [Club Cut MP4](https://github.com/GeronimoVest/GeronimoVest/releases/download/v1.4.0/Geronimo-bHaptics-v1.4.0-Club-Cut.mp4) | [Crossfire MP4](https://github.com/GeronimoVest/GeronimoVest/releases/download/v1.4.0/Geronimo-bHaptics-v1.4.0-Crossfire.mp4) |
 | --- | --- |

@@ -4,8 +4,10 @@ This release adds six recoil patterns, individually adjustable effects, saved pr
 
 ## Release files
 
+- [Watch Magic Club](https://geronimovest.github.io/GeronimoVest/#videos) or [download the second edit](https://github.com/GeronimoVest/GeronimoVest/releases/download/v1.4.0/GeronimoVest-Magic-Club-v2.mp4) separately from the original bundle
+
 - [Standalone bridge](https://github.com/GeronimoVest/GeronimoVest/releases/download/v1.4.0/GeronimoVest-1.4.0.zip) for ordinary play
-- [Complete bundle](https://github.com/GeronimoVest/GeronimoVest/releases/download/v1.4.0/GeronimoVest-1.4.0-Complete.zip) with both videos
+- [Complete bundle](https://github.com/GeronimoVest/GeronimoVest/releases/download/v1.4.0/GeronimoVest-1.4.0-Complete.zip) with Club Cut and Crossfire
 - [Source archive](https://github.com/GeronimoVest/GeronimoVest/releases/download/v1.4.0/GeronimoVest-1.4.0-Source.zip) for local builds
 - [Club Cut](https://github.com/GeronimoVest/GeronimoVest/releases/download/v1.4.0/Geronimo-bHaptics-v1.4.0-Club-Cut.mp4) and [Crossfire](https://github.com/GeronimoVest/GeronimoVest/releases/download/v1.4.0/Geronimo-bHaptics-v1.4.0-Crossfire.mp4) as individual MP4s
 - [SHA-256 checksums](https://github.com/GeronimoVest/GeronimoVest/releases/download/v1.4.0/SHA256SUMS.txt)
