@@ -9,6 +9,6 @@ if /i "%~1"=="check" exit /b 0
 start "" "%~dp0GeronimoVest.exe"
 exit /b 0
 :missing
-echo Extract the entire GeronimoVest 1.5.2 ZIP before launching.
+echo Extract the entire GeronimoVest 1.5.3 ZIP before launching.
 pause
 exit /b 1

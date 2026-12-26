@@ -1,16 +1,30 @@
-GERONIMO VEST BRIDGE 1.5.2   |   HOW TO LAUNCH
+GERONIMO VEST BRIDGE 1.5.3   |   HOW TO LAUNCH
 
 1. Exit Geronimo and older bridges. Extract the ZIP first. See Installation.txt.
 2. Start bHaptics Player. Pair one TactSuit Pro or X40. Disable Player
    Audio-to-Haptics for comparison. The Player multiplier affects every cue.
 3. Run GeronimoVest.exe. Leave it open. Expect a left shoulder tap then a
-   right tap. Check master strength before testing. Check the imported 1.5.1 settings. Check the saved master
+   right tap. Check master strength before testing. Check the imported 1.5.2 settings. Check the saved master
    level on later launches. Test buttons produce real vest pulses.
 4. Launch Geronimo in SteamVR normally, or click Start Geronimo once.
    OpenXR connection gives three upper-left front/back beats. The longer
    fourth beat signals VR session startup. Check Connection if a beat is missing.
-5. Test in solo play. Pause stops new feedback. Exit the game first and
-   click Close bridge to remove the temporary OpenXR registration.
+5. Test in solo play. Pause stops new feedback. Quit Geronimo.
+   The bridge waits indefinitely before launch. After seeing the game,
+   three consecutive one-second checks without it close the dashboard
+   and remove its temporary OpenXR registration. A short restart cancels
+   the countdown. Dismiss any open dialog to finish. You can still use
+   Close bridge manually. Start the bridge again for your next session.
+
+V1.5.3 QUICK TEST
+Start at low master strength. Equipment > Holster thump tests a front
+impact and a softer follow-up. Holster assist starts off. Turn it on with
+game audio to try the estimate without the adapter. Magazine handling
+can trigger it too. Damage > Bullet whiz previews a light shoulder brush.
+Directional in-game whizzes need the optional adapter. Explosions >
+Close blast previews the boosted full blast with Dynamic blasts on.
+Use the adapter for position-based cues. Loud game audio can also raise
+the impact, but cannot tell how far away a grenade is.
 
 CALIBRATION
 Select Profiles and choose General, X40 or Pro. First selection copies
@@ -75,12 +89,12 @@ Delay is elapsed time in the bridge, not physical vest latency. Sent means a
 command was submitted to Player. Filtered gives a reason, including overlap,
 a rapid repeat, a disabled effect or an expired event. A completely missing
 row can mean there was no signal. Check audio, game and adapter status first.
-See docs\GeronimoVest-1.5.2-Review.html for screenshots and test scenes.
+See docs\GeronimoVest-1.5.3-Review.html for screenshots and test scenes.
 
 
 EQUIPMENT CHECK
 Choose your vest profile and check master strength before testing.
-Snap assist and Firm stock start on even after importing an older profile.
+Snap assist and Firm stock default on. Saved 1.5.2 choices carry over.
 If clicks cause false taps, disable Snap assist in Interactions. Firm stock
 is in Weapons. At 25% master, 140% incoming hit gain sends up to 35.
 

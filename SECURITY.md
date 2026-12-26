@@ -2,10 +2,10 @@
 
 ## Before running a build
 
-GeronimoVest 1.5.2 is an unsigned Windows community build. Download the archive and [checksums](https://github.com/GeronimoVest/GeronimoVest/releases/download/v1.5.2/SHA256SUMS.txt) from the same release. In PowerShell, run the following in the download folder.
+GeronimoVest 1.5.3 is an unsigned Windows community build. Download the archive and [checksums](https://github.com/GeronimoVest/GeronimoVest/releases/download/v1.5.3/SHA256SUMS.txt) from the same release. In PowerShell, run the following in the download folder.
 
 ```powershell
-Get-FileHash -Algorithm SHA256 -LiteralPath .\GeronimoVest-1.5.2.zip
+Get-FileHash -Algorithm SHA256 -LiteralPath .\GeronimoVest-1.5.3.zip
 ```
 
 Compare the full hash with the corresponding filename. Stop if it differs. A matching hash checks file integrity. It cannot independently establish publisher identity. Review [the source](Source/) and build locally if preferred.
@@ -15,7 +15,7 @@ Compare the full hash with the corresponding filename. Stop if it differs. A mat
 - Run as your normal Windows user. Keep the extracted folder somewhere you control. The bridge temporarily registers a per-user 64-bit implicit OpenXR layer. Other OpenXR applications may load the DLL while the bridge runs. It forwards controller vibration, trigger and squeeze states only for `Geronimo-Win64-Shipping.exe`.
 - Local UDP port 49330 accepts messages from other local applications. Treat local messages as untrusted. The bridge connects to Player at `127.0.0.1:15881`. No port forwarding is required.
 - The audio helper processes game audio locally. Optional Flash assist and NVG face tap sample the visible foreground game window. The bridge does not save those images or audio.
-- Settings and snapshots live under `%LOCALAPPDATA%\GeronimoVest\1.5.2`. The optional adapter appends event records to `%LOCALAPPDATA%\Geronimo\Saved\GeronimoVest.events`. These persist separately from the bridge folder. On the first run, the bridge reads only master strength from the 1.4.0 configuration. Diagnostics exports a text log to the location you choose. Review it before sharing.
+- Settings and snapshots live under `%LOCALAPPDATA%\GeronimoVest\1.5.3`. The optional adapter appends event records to `%LOCALAPPDATA%\Geronimo\Saved\GeronimoVest.events`. These persist separately from the bridge folder. On the first run, the bridge reads only master strength from the 1.4.0 configuration. Diagnostics exports a text log to the location you choose. Review it before sharing.
 
 ## Recovery and reporting
 

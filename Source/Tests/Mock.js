@@ -24,7 +24,9 @@ server.on('upgrade',(req,socket)=>{
    for(let i=0;i<60;i++)setTimeout(()=>{stamps.push(performance.now());udp.send(Buffer.from("TEST direct rifle"),49331,"127.0.0.1")},3250+100*i);
  }
  const test=(n,s)=>setTimeout(()=>udp.send(Buffer.from(s),49331,'127.0.0.1'),n);
- if(process.env.GEAR){
+ if(process.env.V153){
+   for(const [n,s] of [[3300,"holster"],[3500,"holster"],[3900,"whiz"],[4400,"hotblast"]])test(n,"TEST direct "+s);
+ }else if(process.env.GEAR){
    for(const [n,s] of [[3300,"GRV1 TRIGGER L DOWN"],[3350,"TEST direct pistol"],[3500,"GRV1 GRIP R DOWN"],[3540,"TEST direct rifle"],[3700,"GRV1 GRIP R UP"],[3710,"GRV1 TRIGGER L HOLD"],[3750,"TEST direct rifle"],[3980,"TEST direct reload"],[4380,"TEST direct slide"],[4700,"TEST direct bump"],[5000,"TEST direct hit"],[5520,"TEST direct nvg"]])test(n,s);
  }else if(process.env.REJOIN){
    function report(present){
@@ -84,6 +86,12 @@ const duration=x=>x.Submit[0].Frame.DurationMillis;
 const lit=(x,p)=>x.Submit[p].Frame.DotPoints.filter(d=>d.intensity>0).map(d=>d.index).join(',');
 if(frames.some(x=>x.Submit.some(p=>p.Frame.DotPoints.some(d=>d.intensity>85))))finish('unsafe level');
 console.log(frames.map(duration));
+if(process.env.V153){
+ if(frames.map(duration).join()!=="78,52,36,32,45,90,70,50,50,50")finish("153 durations");
+ if(val(frames[0],5)!==28||lit(frames[0],1)||val(frames[1],5)!==12)finish("holster panel");
+ if(lit(frames[2],0)!=="0"||lit(frames[3],1)!=="1"||val(frames[4],8)!==38)finish("flyby / blast");
+ console.log("PASS front holster, debounce, L flyby and close blast");finish();
+}
 if(process.env.GEAR){
  if(frames.map(duration).join()!=="45,70,70,48,65,35,48,55,40,55,75,35")finish("equipment stages");
  if(val(frames[0],3)||val(frames[1],3)!==9||val(frames[1],0)!==25||val(frames[2],3))finish("support grip");
