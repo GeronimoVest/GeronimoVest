@@ -39,3 +39,7 @@ Keep these tests sequential. They share mock ports 49331 and 50883. Run `lua ada
 - For settings or UI changes, verify defaults, save and reload, invalid inputs and all affected dashboard pages.
 - Explain how to reproduce the change, which tests passed and what remains unverified. Distinguish simulation, audio replay and physical hardware results.
 - Share only the smallest necessary redacted diagnostic excerpt. Keep personal profiles, game files, recordings and generated build artifacts out of proposed source changes.
+
+## Reconnect check
+
+Run the mock with REJOIN=1 in a separate shell. It removes the vest, sends a pistol event while offline, restores the vest and sends a fresh rifle event 90 ms later. Only the rifle pulse should arrive after startup.

@@ -42,6 +42,7 @@ partial class Bridge {
     static int[] Shape(Effect e){
         string n=e.name,side=e.side;
         int s=e.stage,p=Scale(strength,e.key);
+        if(n=="stock"&&firmStock)p=Math.Min(85,(p*140+50)/100);
         if(n=="hit"&&!directional)side="U";
         bool l=side=="U"?stockLeft:side.EndsWith("L");
         int c=(l^flip)?0:2;
@@ -139,6 +140,15 @@ partial class Bridge {
     }
     static void TestResponses(){
         var profiles=new HashSet<string>();
+        var tap=new Effect{name="stock",key="stock",side="R"};
+        int normal=Shape(tap).Max();
+        Check(!stockAssist&&!firmStock);
+        firmStock=stockAssist=true;
+        Check(Shape(tap).Max()>normal && Shape(tap)[0]==0);
+        string enhanced=CaptureSettings();
+        ApplySettings(null);Check(!firmStock&&!stockAssist);
+        ApplySettings(enhanced);Check(firmStock&&stockAssist);
+        ApplySettings(enhanced.Replace("stockAssist=1","").Replace("firmStock=1",""));Check(!firmStock&&!stockAssist);
         foreach(string key in guns){
             var e=new Effect{name="shot",key=key,side="R"};
             int[] p=Shape(e);

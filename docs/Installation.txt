@@ -1,8 +1,8 @@
-GERONIMO   /   VEST BRIDGE                              1.5.0
+GERONIMO   /   VEST BRIDGE                              1.5.1
 INSTALLATION                                          PC VR
 ===========================================================
 
-1. Close the previous bridge and exit Geronimo. Keep v1.4.0 in
+1. Close the previous bridge and exit Geronimo. Keep v1.5.0 in
    its own folder if you want to go back. If you used its optional
    Steam launch command, remove only that wrapper and restore your
    previous Geronimo launch options. No Steam command is needed now.
@@ -28,7 +28,9 @@ INSTALLATION                                          PC VR
    20348 or later, including Windows 11.
 
 4. Open bHaptics Player and pair one vest. Start at low strength.
-   The bridge starts at 25% or carries over a valid v1.4.0 master level. Player's own intensity also applies.
+   First launch imports the active 1.5.0 configuration if present.
+   Other slots and snapshots remain in the old folder. Without that
+   configuration, expect 25% or a valid v1.4.0 master level. Player's own intensity also applies.
    The same legacy 40-position commands serve X40 and Pro. Player
    handles conversion for the Pro. Avoid running another rumble
    translator or Player Audio-to-Haptics at the same time.
@@ -43,7 +45,7 @@ installation. It is not installed by double-clicking the bridge.
 The standard bridge needs no game mod runtime. Try it first.
 
 See adapter\README.md before installing. The included archive
-adapter\GeronimoVest-UE4SS-1.5.0.zip contains only the Lua mod
+adapter\GeronimoVest-UE4SS-1.5.1.zip contains only the Lua mod
 folder for import into an existing compatible manager. The same
 folder is included unpacked for manual installation. Use only one
 method. A UE4SS runtime is not bundled. Use mods only where allowed.
@@ -69,7 +71,7 @@ Other local programs can send packets to that UDP port.
 No game files, Steam settings or runtime defaults are edited.
 Closing the bridge normally removes its own registry value. Exit
 the game first. Remove the optional Lua mod separately if installed. Delete the extracted folder to uninstall.
-Saved settings remain in %LOCALAPPDATA%\GeronimoVest\1.5.0 unless removed separately.
+Saved settings remain in %LOCALAPPDATA%\GeronimoVest\1.5.1 unless removed separately.
 
 Recovery after forced termination
 ----------------------------------

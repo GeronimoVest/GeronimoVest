@@ -6,6 +6,9 @@ using System;
 public sealed class Cues
 {
     public int BlastThreshold=100;
+    public bool StockAssist=false;
+    int clackAge, clackHold;
+    double clackHigh;
     int Cutoff {get{return Math.Max(50,Math.Min(150,BlastThreshold));}}
     double low, mid, top, previous, background, priorHigh, olderHigh, priorEnergy;
     int shotHold, blastHold, stockHold, kickHold;
@@ -53,6 +56,7 @@ public sealed class Cues
         if(shotHold>0) --shotHold;
         if(blastHold>0) --blastHold; if(shotMute>0)--shotMute; if(tailWindow>0)--tailWindow;
         if(stockHold>0) --stockHold;
+        if(clackHold>0) --clackHold;
         if(kickHold>0) --kickHold;
         double last=priorEnergy;
         background+=.12*(last-background);
@@ -201,6 +205,35 @@ public sealed class Cues
             thud=1; thudBody=0; thudEnergy=energy;
         }
 
+        // Optional shoulder clack. Confirm a short metallic attack with
+        // another treble-rich frame 20-30 ms later. Shots and impacts win.
+        if(!StockAssist || clackHold>0 || stockHold>0 || shotHold>0 || kickHold>0 || shotMute>0 || opticHold>0)
+            clackAge=0;
+        else {
+            if(clackAge>0){
+                ++clackAge;
+                if(clackAge>=3 && high>.08*clackHigh && high<.72*clackHigh &&
+                   bright>.20*energy && high>.085*energy && high<.30*energy &&
+                   body>.045*energy && body<.30*energy && bass<.30*energy &&
+                   edge>1.20*high && edge<2.2*high){
+                    clackAge=click=0;
+                    clackHold=14;
+                    return "stock";
+                }
+                if(clackAge>=4)clackAge=0;
+            }
+            bool sharp=high>.23*energy && high<.30*energy && body>.055*energy &&
+                       body<.105*energy && bright>.23*energy && bright<.28*energy;
+            bool muted=high>.10*energy && high<.215*energy && body>.105*energy &&
+                       body<.22*energy && bright>.23*energy && bright<.36*energy;
+            if((sharp||muted) && energy>.06 && energy<4 && energy>8*background && attack &&
+               bass<.16*energy && edge>1.24*high && edge<2.10*high &&
+               peak*480>energy*9 && peak*480<energy*28 &&
+               (clackAge==0 || high>clackHigh)){
+                clackAge=1;
+                clackHigh=high;
+            }
+        }
         // Mechanical stock tap: brief midrange click, sharp decay and a
         // quieter return click or fading tail 40-60 ms later.
         if(click>0)
@@ -217,7 +250,7 @@ public sealed class Cues
             }
             if(click>=7) click=0;
         }
-        if(stockHold==0 && energy>.0018 && energy<2 && energy>1.1*last &&
+        if(stockHold==0 && clackHold==0 && energy>.0018 && energy<2 && energy>1.1*last &&
             body>.10*energy && body<.34*energy && bright>.14*energy && bright<.36*energy &&
             high>.08*energy && high<.245*energy && peak*480>energy*7 &&
             edge>1.30*high && edge<1.9*high && attack && (click==0 || high>clickHigh))

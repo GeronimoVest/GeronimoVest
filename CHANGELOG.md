@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.5.1
+
+- **Snap assist** under Interactions listens for an extra two-part metallic click. Use game audio and set Stock side to the shoulder you use. Other handling sounds can trigger it.
+- **Firm stock** under Weapons raises the stock tap command by 40% before rounding and the 85 cap. Both options start off and save per profile. Recoil, blast levels and startup beats keep their previous defaults.
+- **Recovery during play** skips the repeated shoulder test after an already paired vest returns. The bridge discards queued effects on loss, restarts capture and reports the gap in Diagnostics. It cannot deliver shots while disconnected.
+- **Front + back** and **Front then back** clarify simultaneous and sequential pistol and rifle feedback.
+
 ## 1.5.0
 
 ### Added

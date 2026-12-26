@@ -24,7 +24,16 @@ server.on('upgrade',(req,socket)=>{
    for(let i=0;i<60;i++)setTimeout(()=>{stamps.push(performance.now());udp.send(Buffer.from("TEST direct rifle"),49331,"127.0.0.1")},3250+100*i);
  }
  const test=(n,s)=>setTimeout(()=>udp.send(Buffer.from(s),49331,'127.0.0.1'),n);
- if(measure){}else if(burst){
+ if(process.env.REJOIN){
+   function report(present){
+     const data=Buffer.from(JSON.stringify({ConnectedPositions:present?['Vest']:[]}));
+     socket.write(Buffer.concat([Buffer.from([129,data.length]),data]));
+   }
+   setTimeout(()=>report(false),3300);
+   test(3460,'TEST direct pistol');
+   setTimeout(()=>report(true),3550);
+   test(3640,'TEST direct rifle');
+ }else if(measure){}else if(burst){
    for(const [n,s] of [[3200,'TEST strict'],[3220,'TEST shot'],[3250,'GRV1 TRIGGER L DOWN'],
     [3280,'GRV1 TRIGGER L UP'],[3500,'GRV1 TRIGGER L DOWN'],[3505,'GRV1 U 1 60 150'],
     [3520,'TEST direct pistol'],[3610,'TEST shot'],[3620,'GRV1 TRIGGER L UP'],
@@ -73,6 +82,10 @@ const duration=x=>x.Submit[0].Frame.DurationMillis;
 const lit=(x,p)=>x.Submit[p].Frame.DotPoints.filter(d=>d.intensity>0).map(d=>d.index).join(',');
 if(frames.some(x=>x.Submit.some(p=>p.Frame.DotPoints.some(d=>d.intensity>85))))finish('unsafe level');
 console.log(frames.map(duration));
+if(process.env.REJOIN){
+ if(frames.length!==1||duration(frames[0])!==70||!val(frames[0],0))finish('Rejoin lost the fresh shot or replayed stale feedback');
+ console.log('PASS reconnect, dropped offline pistol, immediate rifle and no repeated shoulders');finish();
+}
 if(burst){
  const solo=(x,left)=>x.Submit.every(p=>p.Frame.DotPoints.every(d=>!d.intensity || ((d.index%4<2)===left)));
  if(duration(frames[0])!==45 || !solo(frames[0],true) || duration(frames[1])!==70 || !solo(frames[1],false))finish('trigger side or duration');

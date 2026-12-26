@@ -14,7 +14,7 @@ partial class Bridge {
         readonly bool testing;
         Label status,percent,stats,state,help,audioInfo,directInfo,profileNote,saveState;
         Label handReadout,exportNote,latency;
-        Button dynamicMode,strictMode,rawMode;
+        Button snapMode,firmMode,dynamicMode,strictMode,rawMode;
         readonly List<Button> hands=new List<Button>(),slots=new List<Button>();
         readonly string[] handKeys={"auto","L","R"};
         Label[] values=new Label[4];
@@ -116,12 +116,12 @@ partial class Bridge {
         void ExportJournal(){
             if(testing)return;
             try{
-                using(var dialog=new SaveFileDialog{Title="Export recent events",Filter="Text log (*.txt)|*.txt",FileName="GeronimoVest-1.5.0-"+DateTime.Now.ToString("yyyyMMdd-HHmmss")+".txt",RestoreDirectory=true}){
+                using(var dialog=new SaveFileDialog{Title="Export recent events",Filter="Text log (*.txt)|*.txt",FileName="GeronimoVest-1.5.1-"+DateTime.Now.ToString("yyyyMMdd-HHmmss")+".txt",RestoreDirectory=true}){
                     if(dialog.ShowDialog(this)!=DialogResult.OK)return;
                     string[] rows=History();
                     if(rows.Length==0){exportNote.Text="No events yet.";return;}
                     Array.Reverse(rows);
-                    WriteConfig(dialog.FileName,"GeronimoVest 1.5.0   "+DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss zzz")+Environment.NewLine
+                    WriteConfig(dialog.FileName,"GeronimoVest 1.5.1   "+DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss zzz")+Environment.NewLine
                         +"Local time | Source | Event | Result and bridge delay"+Environment.NewLine+String.Join(Environment.NewLine,rows)+Environment.NewLine);
                     exportNote.Text="Exported "+rows.Length+" recent events.";
                 }
@@ -142,11 +142,11 @@ partial class Bridge {
             testing=test||mock;
             if(!testing)LoadStartupSettings();
             saved=CurrentConfig();
-            Text="Geronimo  /  Vest Bridge  1.5.0";BackColor=ink;ForeColor=Color.White;DoubleBuffered=true;
+            Text="Geronimo  /  Vest Bridge  1.5.1";BackColor=ink;ForeColor=Color.White;DoubleBuffered=true;
             AutoScaleMode=AutoScaleMode.None;ClientSize=new Size(938,654);
             FormBorderStyle=FormBorderStyle.FixedSingle;MaximizeBox=false;StartPosition=FormStartPosition.CenterScreen;
             Line(this,"GERONIMO",24,16,177,36,26,Color.White,true);
-            Line(this,"VEST BRIDGE   /   1.5.0",26,50,174,22,12,accent,true);
+            Line(this,"VEST BRIDGE   /   1.5.1",26,50,174,22,12,accent,true);
             status=Line(this,"",226,17,291,30,18,Color.White,true);
             saveState=Line(this,"",227,49,297,22,13,muted);
             Line(this,"MASTER",538,28,70,32,12,muted,true);
@@ -169,7 +169,8 @@ partial class Bridge {
             sounds=Btn(p,"",23,344,320,()=>enabled=!enabled);
             swap=Btn(p,"",356,344,332,()=>flip=!flip);
             Line(p,"Startup check     Left tap, right tap, then three OpenXR beats and one VR ready beat.",23,393,665,28,14,muted);
-            p=Page("Weapons","Auto falls back to Rifle without weapon data. Raise rapid response for faster pulses.");
+            p=Page("Weapons","Auto uses Rifle if unknown. Firm stock adds 40% to stock taps only.");
+            firmMode=Btn(p,"",457,13,231,()=>firmStock=!firmStock,false,33);firmMode.BringToFront();
             weapons=Btn(p,"",23,77,203,()=>weaponMenu.Show(weapons,0,weapons.Height),true);
             weaponMenu.Font=Face(16,true);weaponMenu.ShowCheckMargin=true;weaponMenu.ShowImageMargin=false;
             for(int k=0;k<weaponKeys.Length;k++){
@@ -193,7 +194,7 @@ partial class Bridge {
             Row(p,83,"Door kick","kick","kick");Row(p,130,"Grab","grab","grab");Row(p,177,"Handling","handling","handling");
             Row(p,224,"Optic click","optic","optic");Row(p,271,"Target","aim","aim");
             Row(p,318,"Pickup","pickup","pickup");handling=Btn(p,"",23,360,209,()=>light=!light);
-            grip=Btn(p,"",246,360,210,()=>gripAssist=!gripAssist);grip.AccessibleDescription="Estimates grip from OpenXR squeeze input. Unrelated objects can trigger a response.";Line(p,"Light limits rumble. Grip assist estimates squeezes and can trigger on unrelated objects.",23,402,660,30,14,muted);
+            grip=Btn(p,"",246,360,210,()=>gripAssist=!gripAssist);snapMode=Btn(p,"",470,360,218,()=>stockAssist=!stockAssist);grip.AccessibleDescription="Estimates grip from OpenXR squeeze input. Unrelated objects can trigger a response.";Line(p,"Grip and snap are estimates. Other clicks can trigger a stock tap.",23,402,660,30,14,muted);
             p=Page("Explosions","Lower the threshold to detect quieter blasts. Shorten the retrigger interval for closer bursts.");
             dynamicMode=Btn(p,"",457,13,231,()=>dynamicBlast=!dynamicBlast,false,33);
             dynamicMode.BringToFront();
@@ -229,7 +230,7 @@ partial class Bridge {
             Box(p,23,291,665,1,soft);
             Btn(p,"Reset to defaults",23,323,209,()=>Profile(3));
             Line(p,"Restore 25% master strength and original controls. Named snapshots remain available.",255,307,431,69,15,muted);
-            Line(p,testing?@"%LOCALAPPDATA%\GeronimoVest\1.5.0":configDir,23,389,664,34,13,muted);
+            Line(p,testing?@"%LOCALAPPDATA%\GeronimoVest\1.5.1":configDir,23,389,664,34,13,muted);
             p=Page("Calibration","Choose the firing hand or use automatic detection. Tests bypass the hand lock.");
             for(int i=0;i<3;i++){
                 string key=handKeys[i];
@@ -296,7 +297,7 @@ partial class Bridge {
             dynamicMode.Text="Dynamic blasts "+(dynamicBlast?"• On":"• Off");
             saveState.ForeColor=settingsError!=""?amber:muted;
             values[0].Text=detected||player=="Pair a vest"||player=="Player connected"?"Connected":player;
-            values[1].Text=detected?"Connected":"Waiting";
+            values[1].Text=detected?(recoveries>0?"Restored x"+recoveries:"Connected"):"Waiting";
             values[2].Text=live?"VR ready":ready?"Connected":"Waiting";
             values[3].Text=game?"Running":"Waiting";
             state.Text=failure!=null?"Bridge stopped":paused?"Feedback paused":game&&!ready?"Game detected":notice;
@@ -308,7 +309,8 @@ partial class Bridge {
             flash.Text=flashOn?"Flash assist: On":"Flash assist: Off";
             handling.Text=light?"Handling: Light":"Handling: Full";grip.Text=gripAssist?"Grip assist: On":"Grip assist: Off";
             direction.Text=directional?"Direction: On":"Direction: Off";
-            echo.Text=echoOn?"Hit echo: On":"Hit echo: Off";int index=Array.IndexOf(weaponKeys,weapon);weapons.Text="Weapon: "+weaponLabels[index]+"   ▼";foreach(ToolStripMenuItem item in weaponMenu.Items)item.Checked=item.Text==weaponLabels[index];shots.Text=through?"Gunfire: Through":"Gunfire: Shoulder";
+            snapMode.Text=stockAssist?"Snap assist: On":"Snap assist: Off";firmMode.Text=firmStock?"Firm stock: On":"Firm stock: Off";
+            echo.Text=echoOn?"Hit echo: On":"Hit echo: Off";int index=Array.IndexOf(weaponKeys,weapon);weapons.Text="Weapon: "+weaponLabels[index]+"   ▼";foreach(ToolStripMenuItem item in weaponMenu.Items)item.Checked=item.Text==weaponLabels[index];shots.Text=through?"Front then back":"Front + back";
             launch.Enabled=!game&&!ready&&Now>=launchAfter;
             launch.Text=game||ready?"Geronimo running":Now<launchAfter?"Opening Steam...":"Start Geronimo";
             sounds.Text=enabled?"Turn audio cues off":"Turn audio cues on";side.Text="Stock side: "+(stockLeft?"Left":"Right");
@@ -345,8 +347,8 @@ partial class Bridge {
             for(int j=0;j<pages.Count;j++){Switch(j);UpdateView();}
             ((ToolStripMenuItem)weaponMenu.Items[4]).PerformClick();SetGain("shotgun",145);
             method.Invoke(hands[1],new object[]{EventArgs.Empty});
-            foreach(var b in new[]{strictMode,rawMode,dynamicMode})method.Invoke(b,new object[]{EventArgs.Empty});
-            Check(handMode=="L"&&strictShots&&rawHandling&&!dynamicBlast);
+            foreach(var b in new[]{strictMode,rawMode,dynamicMode,snapMode,firmMode})method.Invoke(b,new object[]{EventArgs.Empty});
+            Check(stockAssist&&firmStock&&handMode=="L"&&strictShots&&rawHandling&&!dynamicBlast);
             SetGain("retrigger",5);SetGain("rear",85);
             Check(Gain("retrigger")==50);
             var state1=CaptureSettings();ApplySettings(null);Check(Gain("shotgun")==100 && weapon=="auto");

@@ -157,9 +157,27 @@ partial class Bridge {
             }
         }
     }
+    static long lostAt=-1;
+    static volatile int recoveries, audioEpoch;
     static void Presence(bool present){
-        if(present && !detected){sequence=0;due=Now+250;}if(!present&&detected)ClearEffects();
+        if(present==detected)return;
         detected=present;
+        if(!present){
+            lostAt=Now;audioEpoch++;
+            ClearEffects();
+            ResetHands();
+            Note("Player","vest","Lost contact",Now);
+            return;
+        }
+        bool resume=lostAt>=0 && sequence==2 && (live||game);
+        if(lostAt>=0){
+            recoveries++;
+            Note("Player","vest","Restored after "+(Now-lostAt)+" ms",Now);
+            lostAt=-1;
+        }
+        if(!resume){sequence=0;due=Now+250;}
+        else next=0;
+        if(!mock && game && enabled && !paused){retryAudio=0;StartAudio(targetPid);}
     }
     static void Run(UdpClient udp){
         Vest v=null;Task<Vest> task=null;
@@ -176,6 +194,7 @@ partial class Bridge {
                     if(!game && ready && ++misses>=3)Input("GRV1 END");
                     if(game)misses=0;else if(!ready && (live||pending))ClearEffects();
                 }
+                if(game && detected && enabled && !paused && capture!=null && !capture.IsAlive)StartAudio(targetPid);
                 if(game && Now>=poll){poll=Now+10;log.Poll(ReceiveDirect);}
                 if(v==null && task==null && Now>=retry)task=Task.Run(()=>mock?new Vest(50883):new Vest());
                 if(task!=null && task.IsCompleted){
@@ -193,7 +212,7 @@ partial class Bridge {
                         Presence(status=="vest found");
                         player=detected?"Vest connected":status=="no vest"?"Pair a vest":"Player connected";
                         Assist();Output(v);
-                    }catch{Note("Player","socket","Disconnected",Now);ClearEffects();Presence(false);v.Dispose();v=null;player="Reconnecting";retry=Now+1200;}
+                    }catch{Note("Player","socket","Disconnected",Now);ClearEffects();Presence(false);v.Dispose();v=null;player="Reconnecting";retry=Now+350;}
                 }
                 // Wake immediately on a controller packet while playing. Keep idle polling bounded.
                 if(ready || game)udp.Client.Poll(3000,SelectMode.SelectRead);
@@ -207,6 +226,7 @@ partial class Bridge {
     static long retryAudio;
     static void StartAudio(int pid){
         if((capture!=null && capture.IsAlive)||Now<retryAudio)return;
+        int epoch=audioEpoch;
         capture=new Thread(()=>{
             try{
                 var info=new ProcessStartInfo(Path.Combine(home,"GeronimoAudio.exe"),pid.ToString());
@@ -216,15 +236,16 @@ partial class Bridge {
                         var reader=p.StandardOutput.BaseStream;byte[] bytes=new byte[960];short[] mono=new short[480];
                         var classifier=new Cues();int offset=0;
                         sound="Starting";
-                        while(!stop && game && enabled && !paused && detected){
+                        while(!stop && game && enabled && !paused && detected && epoch==audioEpoch){
                             var read=reader.ReadAsync(bytes,offset,960-offset);
-                            while(!read.Wait(150) && !stop && enabled && game && !paused && detected){}
+                            while(!read.Wait(150) && !stop && enabled && game && !paused && detected && epoch==audioEpoch){}
                             if(!read.IsCompleted)break;
                             if(read.Result==0)throw new IOException();
+                            if(!detected||paused||!enabled||!game||stop||epoch!=audioEpoch)break;
                             sound="Connected";offset+=read.Result;
                             if(offset==960){
                                 Buffer.BlockCopy(bytes,0,mono,0,960);offset=0;
-                                classifier.BlastRetrigger=Gain("retrigger");classifier.DynamicBlast=dynamicBlast;
+                                classifier.StockAssist=stockAssist;classifier.BlastRetrigger=Gain("retrigger");classifier.DynamicBlast=dynamicBlast;
                                 classifier.BlastThreshold=Gain("threshold");var hit=classifier.Push(mono);
                                 for(int j=0;j<mono.Length;j+=4)if(mono[j]>90||mono[j]<-90){Interlocked.Exchange(ref signalAt,Now);break;}
                                 if(hit!=null){if(hit=="shot")Interlocked.Exchange(ref shotTime,Now);Interlocked.Increment(ref heard);if(hit=="shot"&&!AcceptAudioShot())Note("Audio",hit,"Filtered: no trigger",Now);else QueueCue(hit,"U","Audio",classifier.BlastPower);}
@@ -233,7 +254,7 @@ partial class Bridge {
                     }finally{if(!p.HasExited)p.Kill();}
                 }
                 sound="Off";
-            }catch{sound="Unavailable";retryAudio=Now+8000;}
+            }catch{sound="Unavailable";if(epoch==audioEpoch)retryAudio=Now+2000;}
         });
         capture.IsBackground=true;capture.Start();
     }

@@ -1,10 +1,10 @@
-GERONIMO VEST BRIDGE 1.5.0   |   HOW TO LAUNCH
+GERONIMO VEST BRIDGE 1.5.1   |   HOW TO LAUNCH
 
 1. Exit Geronimo and older bridges. Extract the ZIP first. See Installation.txt.
 2. Start bHaptics Player. Pair one TactSuit Pro or X40. Disable Player
    Audio-to-Haptics for comparison. The Player multiplier affects every cue.
 3. Run GeronimoVest.exe. Leave it open. Expect a left shoulder tap then a
-   right tap. Check master strength before testing. The first launch can inherit v1.4.0 strength. Check the saved master
+   right tap. Check master strength before testing. Check the imported 1.5.0 settings. Check the saved master
    level on later launches. Test buttons produce real vest pulses.
 4. Launch Geronimo in SteamVR normally, or click Start Geronimo once.
    OpenXR connection gives three upper-left front/back beats. The longer
@@ -26,7 +26,8 @@ If no triggers register, disable strict filtering and select the hand lock.
 FIRST SESSION
 Weapons > Weapon selects a profile. Auto uses available adapter data or Rifle.
 Select Pistol manually when the optional adapter cannot identify the weapon.
-Shoulder gives distinct recoil patterns. Through sends detected shots from chest
+For pistol and rifle, Front + back pulses both panels together.
+Front then back sends detected shots from chest
 to back and does not establish that you took damage. Increase Rapid response
 to shorten the interval between allowed shots.
 
@@ -53,7 +54,20 @@ adapter can identify known spawns. Audio alone estimates repeated bangs.
 Change one setting at a time. Save a named snapshot under Profiles before
 experimenting. Settings persist automatically. Pause resets at startup.
 
+SHOULDER CONTACT CHECK
+In Profiles choose Pro or X40. In Weapons choose Stock side, then try
+Stock tap > Test at low strength. Compare Firm stock off and on. It
+only affects stock taps. Save a snapshot before tuning.
+For a missed click, turn on game audio and Interactions > Snap assist.
+Raise and lower the rifle five times without firing. Check Diagnostics
+for Audio stock rows. Compare against five reloads and five optic clicks.
+Disable Snap assist if unrelated clicks fire it. An audio estimate cannot
+confirm physical contact. Keep Firm stock off if the tap feels too strong.
+
 DIAGNOSTICS
+Look for Lost contact and Restored after ... ms. The Connection page
+counts restorations during this run. After a completed shoulder check,
+an in-game reconnect skips those taps. Fire a fresh shot after recovery.
 The p95 readout covers up to 100 recent first shot frames. Export log
 saves up to 150 recent journal entries in chronological order.
 Read each row as detection time | source | event and side | result + delay.
@@ -61,4 +75,4 @@ Delay is elapsed time in the bridge, not physical vest latency. Sent means a
 command was submitted to Player. Filtered gives a reason, including overlap,
 a rapid repeat, a disabled effect or an expired event. A completely missing
 row can mean there was no signal. Check audio, game and adapter status first.
-See docs\GeronimoVest-1.5.0-Review.html for screenshots and test scenes.
+See docs\GeronimoVest-1.5.1-Review.html for screenshots and test scenes.
