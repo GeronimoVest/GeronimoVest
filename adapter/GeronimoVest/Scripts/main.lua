@@ -311,7 +311,7 @@ hook("/Script/Engine.Actor:ReceiveHit",function(self,component,other,otherCompon
     if not nx or not x or math.abs(nz)>.5 or math.abs(nx*nx+ny*ny+nz*nz-1)>.1 or x*x+y*y+z*z<1 then return end
     emit("BUMP",side,.35)
 end)
-local function sector(actor, location, direction,maxRange)
+local function sector(actor, location, direction,maxRange,allowLateral)
     local fx,fy = xyz(optional(actor,"GetActorForwardVector"))
     local rx,ry = xyz(optional(actor,"GetActorRightVector"))
     if not fx or not rx then return "U" end
@@ -334,7 +334,10 @@ local function sector(actor, location, direction,maxRange)
     local norm=math.sqrt(dx*dx+dy*dy)
     local front=(dx*fx+dy*fy)/(norm*fl)
     local right=(dx*rx+dy*ry)/(norm*rl)
-    if math.abs(front)<0.12 then return "U" end
+    if math.abs(front)<0.12 then
+        if allowLateral and math.abs(right)>=0.30 then return right>0 and "R" or "L" end
+        return "U"
+    end
     local panel=front>0 and "F" or "B"
     if math.abs(right)<0.30 then return panel end
     return panel .. (right>0 and "R" or "L")
@@ -348,7 +351,7 @@ local function flyby(_,context,sound,location)
     local x,y,z=vectorParam(location)
     local px,py,pz=xyz(optional(pawn,"K2_GetActorLocation"))
     if not x or not px or (x-px)^2+(y-py)^2+(z-pz)^2>450^2 then return end
-    emit("WHIZ",sector(pawn,location,nil,450),.14)
+    emit("WHIZ",sector(pawn,location,nil,450,true),.14)
 end
 hook("/Script/Engine.GameplayStatics:PlaySoundAtLocation",flyby)
 hook("/Script/Engine.GameplayStatics:SpawnSoundAtLocation",flyby)

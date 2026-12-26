@@ -98,10 +98,15 @@ partial class Bridge {
             int q=n=="drag"?p*2/3:(s==1?p/2:p);
             a[8+j]=a[28+j]=q;a[12+j]=q/2;
         }else if(n=="whiz"){
-            if(!directional) c=0;
-            int j=(side.StartsWith("B")?20:0)+(c==0?0:3);
-            a[j]=p/2;a[j+4]=p/3;
-            if(!directional||side=="U")a[j+(c==0?3:-3)]=p/2;
+            // A light edge-to-collar brush. Do not invent a side or panel
+            // when the sound location is centered or directly alongside.
+            bool lateral=directional&&(side.EndsWith("L")||side.EndsWith("R"));
+            for(int panel=0;panel<=20;panel+=20){
+                if(directional&&(panel==0?side.StartsWith("B"):side.StartsWith("F")))continue;
+                int q=(p*(s==0?60:35)+50)/100;
+                if(!lateral||c==0)a[panel+s]=q;
+                if(!lateral||c==2)a[panel+3-s]=q;
+            }
         }else{
             a=Pattern(n,n=="hit"&&s==2?1:s,side,p);
             if(n=="hit"&&s==2)Array.Clear(a,side.StartsWith("B")?20:0,20);
@@ -126,7 +131,7 @@ partial class Bridge {
             case "near":case "blast":return dynamicBlast?6:5;
             case "bang":case "flashbang":return 2;
             case "struggle":return 3;
-            case "holster":case "reload":case "slide":case "bump":case "drag":case "kick":return 2;
+            case "whiz":case "holster":case "reload":case "slide":case "bump":case "drag":case "kick":return 2;
             case "hit":return e.echo?3:1;
             case "shot":return (e.travel&&e.key!="suppressed"&&Gain("rear")>0)||e.key=="shotgun"||e.key=="precision"?2:1;
             default:return 1;
@@ -150,7 +155,8 @@ partial class Bridge {
             case "drag":return 95;
             case "struggle":return e.stage==1?45:78;
             case "pickup":return 40;
-            case "hold":case "whiz":case "aim":return 48;
+            case "whiz":return e.stage==0?36:32;
+            case "hold":case "aim":return 48;
             case "grab":return 35;
             default:return 70;
         }
@@ -196,6 +202,16 @@ partial class Bridge {
                 for(int k=0;k<40;k++)if((hand=="L")!=(k%4<2))Check(shot[k]==0);
             }
         }
+        var brush=new Effect{name="whiz",key="whiz",side="FL"};
+        Check(Stages(brush)==2 && Shape(brush)[0]>0 && Shape(brush).Count(i=>i>0)==1);
+        brush.stage=1;Check(Shape(brush)[1]>0 && Shape(brush).Count(i=>i>0)==1);
+        brush.side="BR";Check(Shape(brush)[22]>0 && Shape(brush).Count(i=>i>0)==1);
+        brush.side="L";Check(Shape(brush)[1]>0 && Shape(brush)[21]>0 && Shape(brush).Count(i=>i>0)==2);
+        flip=true;Check(Shape(brush)[2]>0 && Shape(brush)[22]>0);flip=false;
+        brush.side="B";Check(Shape(brush)[21]>0 && Shape(brush)[22]>0 && Shape(brush).Count(i=>i>0)==2);
+        directional=false;Check(Shape(brush).Count(i=>i>0)==4);directional=true;
+        Check(Lane(brush)!=Lane(new Effect{name="hit"})&&Lane(brush)!=Lane(new Effect{name="stock"}));
+        SetGain("whiz",0);Check(Shape(brush).Max()==0);SetGain("whiz",100);
         var x=new Effect{name="blast",key="blast",side="U"};
         var close=new Effect{name="blast",key="blast",side="U",power=150};
         Check(Shape(close).Max()>Shape(x).Max()&&Shape(close).Max()<=85);

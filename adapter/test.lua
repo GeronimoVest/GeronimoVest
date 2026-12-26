@@ -195,6 +195,12 @@ hooks.PlaySoundAtLocation(nil,nil,param(asset("Other")),param(v(120,160,100)))
 assert(#lines==n)
 fly(140); fly(140)
 check(n,"WHIZ FR")
+tick();tick()
+event(function() fly(40) end,"WHIZ R")
+tick();tick()
+event(function()
+    hooks.SpawnSoundAtLocation(nil,nil,param(asset("outdoor_supersonic_bulletby_02")),param(v(40,-40,100)))
+end,"WHIZ L")
 print("PASS shoulder and HVT grip lifecycle, movement, displacement, release, gear, aim, weapon families, flyby range, direction and deduplication")
 
 -- Unknown fire hand needs two recent, readable grip lists and a unique receiver.

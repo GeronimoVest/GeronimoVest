@@ -74,7 +74,7 @@ partial class Bridge {
     static readonly List<Effect> activeEffects=new List<Effect>();
     static bool Boom(string n){return n=="blast"||n=="near"||n=="bang"||n=="flashbang";}
     static string Lane(Effect e){
-        return Boom(e.name)?"blast":e.name=="shot"?"shot"+e.side:e.name=="hit"?"hit":"contact";
+        return Boom(e.name)?"blast":e.name=="shot"?"shot"+e.side:e.name=="hit"?"hit":e.name=="whiz"?"whiz":"contact";
     }
     static int Priority(string name){
         switch(name){case "near":case "blast":case "bang":case "flashbang":return 5;case "hit":return 4;case "holster":case "kick":case "reload":case "slide":case "bump":return 3;case "shot":case "grab":case "release":case "stock":return 2;default:return 1;}
