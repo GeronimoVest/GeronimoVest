@@ -37,6 +37,8 @@ struct PressState { Handle owner; ULONGLONG edge, pulse; };
 PressState triggers[2]{};
 PressState hands[3]{}; // left, right, aggregate with unknown hand
 
+#include "Pack.inl"
+
 bool isGame() {
     wchar_t path[2048];
     DWORD n=GetModuleFileNameW(nullptr,path,2048);
@@ -68,6 +70,7 @@ Result startSession(Handle session,const void *info) {
     Result result=beginSession(session,info);
     if(result==0) {
         AcquireSRWLockExclusive(&bindings);
+        head=controllers[0]=controllers[1]={};
         memset(hands,0,sizeof hands);
         memset(triggers,0,sizeof triggers);
         ReleaseSRWLockExclusive(&bindings);
@@ -86,6 +89,8 @@ Result shutdownInstance(Handle instance) {
             WSACleanup();
         }
         AcquireSRWLockExclusive(&bindings);
+        memset(spaces,0,sizeof spaces);memset(posePaths,0,sizeof posePaths);
+        head=controllers[0]=controllers[1]={};
         memset(known,0,sizeof(known));
         candidateCount=inputCount=0;
         overflow=false;
@@ -100,6 +105,7 @@ Result shutdownInstance(Handle instance) {
 }
 int bindingMask(Path path) {
     if(!path) return 0;
+    if(poseMask(path))return poseMask(path);
     if(path==leftTrigger || path==leftTriggerClick) return 4;
     if(path==rightTrigger || path==rightTriggerClick) return 8;
     if(path==leftValue || path==leftClick) return 1;
@@ -121,7 +127,7 @@ void refreshInputs() {
             if(!candidates[j].mask) { mask=0; break; }
             mask|=candidates[j].mask;
         }
-        if(mask && !((mask&3) && (mask&12))) inputs[inputCount++]={c.action,mask};
+        if(mask && mask<16 && !((mask&3) && (mask&12))) inputs[inputCount++]={c.action,mask};
     }
     for(int i=0;i<2;i++) {
         auto &hand=triggers[i];
@@ -201,19 +207,21 @@ template<class T> const char *inputEvent(const Action *a,const ActionState<T> *s
     }
     return nullptr;
 }
-template<class T> Result observe(Result result,const Action *a,const ActionState<T> *state) {
+template<class T> Result observe(Handle session,Result result,const Action *a,const ActionState<T> *state) {
     if(result!=0 || !a || !a->action || !state || sender==INVALID_SOCKET) return result;
     AcquireSRWLockExclusive(&bindings);
     const char *event=inputEvent(a,state);
+    const char *pack=event && state->active ? packEvent(session,event) : nullptr;
     ReleaseSRWLockExclusive(&bindings);
     if(event) post(event);
+    if(pack) post(pack);
     return result;
 }
 Result onBoolean(Handle session,const Action *a,BooleanState *state) {
-    return observe(readBoolean(session,a,state),a,state);
+    return observe(session,readBoolean(session,a,state),a,state);
 }
 Result onFloat(Handle session,const Action *a,FloatState *state) {
-    return observe(readFloat(session,a,state),a,state);
+    return observe(session,readFloat(session,a,state),a,state);
 }
 char side(const Action *a) {
     if(a->hand) return a->hand==left ? 'L' : a->hand==right ? 'R' : 'U';
@@ -244,6 +252,13 @@ Result dispatch(Handle instance,const char *key,Proc *out) {
     if(!getNext) return -7;
     auto result=getNext(instance,key,out);
     if(result==0 && active && instance==active && key && out && *out) {
+        if(createSpace && locateSpace && locateViews && destroySpace && destroySession){
+            if(!strcmp(key,"xrCreateActionSpace")) *out=reinterpret_cast<Proc>(onCreateSpace);
+            if(!strcmp(key,"xrLocateSpace")) *out=reinterpret_cast<Proc>(onLocate);
+            if(!strcmp(key,"xrLocateViews")) *out=reinterpret_cast<Proc>(onViews);
+            if(!strcmp(key,"xrDestroySpace")) *out=reinterpret_cast<Proc>(onDestroySpace);
+            if(!strcmp(key,"xrDestroySession")) *out=reinterpret_cast<Proc>(onDestroySession);
+        }
         if(!strcmp(key,"xrApplyHapticFeedback")) *out=reinterpret_cast<Proc>(mirror);
         if(readBoolean && !strcmp(key,"xrGetActionStateBoolean")) *out=reinterpret_cast<Proc>(onBoolean);
         if(readFloat && !strcmp(key,"xrGetActionStateFloat")) *out=reinterpret_cast<Proc>(onFloat);
@@ -278,9 +293,18 @@ Result createInstance(const void *info,const Chain *chain,Handle *out) {
     readBoolean=resolve<ReadBoolean>(h,"xrGetActionStateBoolean");
     readFloat=resolve<ReadFloat>(h,"xrGetActionStateFloat");
     suggest=resolve<Suggest>(h,"xrSuggestInteractionProfileBindings");
+    createSpace=resolve<CreateSpace>(h,"xrCreateActionSpace");
+    locateSpace=resolve<Locate>(h,"xrLocateSpace");
+    locateViews=resolve<LocateViews>(h,"xrLocateViews");
+    destroySpace=resolve<Destroy>(h,"xrDestroySpace");
+    destroySession=resolve<Destroy>(h,"xrDestroySession");
     auto intern=resolve<Intern>(h,"xrStringToPath");
     if(!destroy || !apply) return result;
     if(intern) {
+        if(intern(h,"/user/hand/left/input/grip/pose",&posePaths[0])!=0) posePaths[0]=0;
+        if(intern(h,"/user/hand/right/input/grip/pose",&posePaths[1])!=0) posePaths[1]=0;
+        if(intern(h,"/user/hand/left/input/aim/pose",&posePaths[2])!=0) posePaths[2]=0;
+        if(intern(h,"/user/hand/right/input/aim/pose",&posePaths[3])!=0) posePaths[3]=0;
         intern(h,"/user/hand/left",&left);
         intern(h,"/user/hand/right",&right);
         intern(h,"/user/hand/left/output/haptic",&leftOutput);

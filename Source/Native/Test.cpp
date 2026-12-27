@@ -39,7 +39,9 @@ Result intern(Handle, const char *p, Path *v) {
         "/user/hand/left/input/squeeze/value", "/user/hand/right/input/squeeze/value",
         "/user/hand/left/input/squeeze/click", "/user/hand/right/input/squeeze/click",
         "/user/hand/left/input/trigger/value", "/user/hand/right/input/trigger/value",
-        "/user/hand/left/input/trigger/click", "/user/hand/right/input/trigger/click"
+        "/user/hand/left/input/trigger/click", "/user/hand/right/input/trigger/click",
+        "/user/hand/left/input/grip/pose","/user/hand/right/input/grip/pose",
+        "/user/hand/left/input/aim/pose","/user/hand/right/input/aim/pose"
     };
     Path id=0;
     for(auto path:paths) {
@@ -48,6 +50,11 @@ Result intern(Handle, const char *p, Path *v) {
     }
     return -19;
 }
+int spaceL,spaceR,baseSpace,poseAction;
+Result createSpace(Handle,const ActionSpaceInfo* info,Handle* out){*out=info->hand==1?&spaceL:&spaceR;return status;}
+Result locateSpace(Handle,Handle,int64_t,SpaceLocation*){return status;}
+Result locateViews(Handle,const ViewInfo*,ViewState*,uint32_t,uint32_t*,View*){return status;}
+Result drop(Handle){return status;}
 Result get(Handle,const char *key,Proc *out) {
     ++queries;
     if(!strcmp(key,"xrApplyHapticFeedback")) *out=reinterpret_cast<Proc>(apply);
@@ -58,6 +65,10 @@ Result get(Handle,const char *key,Proc *out) {
     else if(!strcmp(key,"xrGetActionStateBoolean")) *out=reinterpret_cast<Proc>(readBoolean);
     else if(!strcmp(key,"xrSuggestInteractionProfileBindings")) *out=reinterpret_cast<Proc>(suggest);
     else if(!strcmp(key,"xrStringToPath")) *out=reinterpret_cast<Proc>(intern);
+    else if(!strcmp(key,"xrCreateActionSpace")) *out=reinterpret_cast<Proc>(createSpace);
+    else if(!strcmp(key,"xrLocateSpace")) *out=reinterpret_cast<Proc>(locateSpace);
+    else if(!strcmp(key,"xrLocateViews")) *out=reinterpret_cast<Proc>(locateViews);
+    else if(!strcmp(key,"xrDestroySpace")||!strcmp(key,"xrDestroySession")) *out=reinterpret_cast<Proc>(drop);
     else return -7;
     return 0;
 }
@@ -215,6 +226,51 @@ void testGrip(const Request &r,Handle h,bool recreated) {
     expect("GRV1 LIVE");
     sampleFloat(&gripLeft,1,1);
     expect("GRV1 GRIP L DOWN");
+
+    Pair poses[]={{&poseAction,13},{&poseAction,16}};
+    Profile poseProfile{51,nullptr,54,2,poses};
+    assert(!bindActions(h,&poseProfile));
+    assert(!r.get(h,"xrCreateActionSpace",&p));
+    auto make=reinterpret_cast<CreateSpace>(p);
+    assert(!r.get(h,"xrLocateSpace",&p));
+    auto locate=reinterpret_cast<Locate>(p);
+    assert(!r.get(h,"xrLocateViews",&p));
+    auto views=reinterpret_cast<LocateViews>(p);
+    assert(!r.get(h,"xrDestroySpace",&p));
+    auto removeSpace=reinterpret_cast<Destroy>(p);
+    ActionSpaceInfo info{38,nullptr,&poseAction,1,{}};
+    Handle a,b;
+    assert(!make(&action2,&info,&a));info.hand=2;
+    assert(!make(&action2,&info,&b));
+    ViewInfo vi{6,nullptr,2,200000000,&baseSpace};
+    ViewState vs{11,nullptr,15};
+    View eyes[2]{};
+    eyes[0].pose.w=eyes[1].pose.w=1;
+    eyes[0].pose.position.x=-.03f;eyes[1].pose.position.x=.03f;
+    uint32_t count=2;
+    auto refresh=[&](Handle session,Handle space,float x,float z,int64_t dt=0,Handle base=&baseSpace,uint64_t flags=15){
+        assert(!views(session,&vi,&vs,2,&count,eyes));
+        SpaceLocation location{42,nullptr,flags,{0,0,0,1,{x,-.1f,z}}};
+        assert(!locate(space,base,vi.time+dt,&location));
+    };
+    Sleep(60);refresh(&action2,a,-.25f,.18f);
+    sampleFloat(&gripLeft,1,0);expect("GRV1 GRIP L UP");expect("GRV1 PACK L STOW");
+    Sleep(60);refresh(&action2,a,-.25f,.18f);
+    sampleFloat(&gripLeft,1,1);expect("GRV1 GRIP L DOWN");expect("GRV1 PACK L DRAW");
+    refresh(&action2,b,.25f,.18f);
+    sampleBoolean(&gripRight,2,1);expect("GRV1 GRIP R DOWN");expect("GRV1 PACK R DRAW");
+    Sleep(60);refresh(&action2,b,.25f,.18f);
+    sampleBoolean(&gripRight,2,0);expect("GRV1 GRIP R UP");expect("GRV1 PACK R STOW");
+    for(int i=0;i<8;i++){
+        Sleep(60);
+        refresh(i==0?h:&action2,b,i==1?-.25f:.25f,i==2?-.4f:.18f,i==3?70000000:0,i==4?h:&baseSpace,i==5?2:15);
+        if(i==6)Sleep(125);
+        if(i==7)assert(!removeSpace(b));
+        sampleBoolean(&gripRight,2,i%2==0?1:0);
+        expect(i%2==0?"GRV1 GRIP R DOWN":"GRV1 GRIP R UP");
+    }
+    expect(nullptr);
+    puts("PASS backpack squeeze/release, left/right, session, side, front, time, base, tracking, stale and destroyed space");
 
     // A trigger on a different profile makes the same action ambiguous.
     // A second, squeeze-only action on that hand must still be usable.

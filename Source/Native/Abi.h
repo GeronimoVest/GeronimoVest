@@ -54,3 +54,19 @@ constexpr uint64_t api10 = 1ull << 48;
 
 
 
+
+// x64 subsets of XrActionSpaceCreateInfo, XrSpaceLocation and stereo views.
+struct Vector3 { float x,y,z; };
+struct Pose { float x,y,z,w; Vector3 position; };
+struct ActionSpaceInfo { int type; const void *next; Handle action; Path hand; Pose offset; };
+struct SpaceLocation { int type; void *next; uint64_t flags; Pose pose; };
+struct ViewInfo { int type; const void *next; int config; int64_t time; Handle base; };
+struct ViewState { int type; void *next; uint64_t flags; };
+struct View { int type; void *next; Pose pose; float fov[4]; };
+using CreateSpace = Result(*)(Handle,const ActionSpaceInfo*,Handle*);
+using Locate = Result(*)(Handle,Handle,int64_t,SpaceLocation*);
+using LocateViews = Result(*)(Handle,const ViewInfo*,ViewState*,uint32_t,uint32_t*,View*);
+static_assert(sizeof(ActionSpaceInfo)==64 && offsetof(ActionSpaceInfo,offset)==32);
+static_assert(sizeof(SpaceLocation)==56 && offsetof(SpaceLocation,pose)==24);
+static_assert(sizeof(ViewInfo)==40 && offsetof(ViewInfo,time)==24 && sizeof(ViewState)==24);
+static_assert(sizeof(View)==64 && offsetof(View,pose)==16);
