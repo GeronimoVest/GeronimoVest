@@ -83,7 +83,7 @@ partial class Bridge {
         if(paused||!detected){Note(origin,name,"Filtered: "+(paused?"paused":"no vest"),Now);return;}
         if(name=="hotblast"){name="blast";power=150;}
         bool twoHandTest=name=="support"&&origin=="Preview";
-        if(twoHandTest){name="rifle";side=stockLeft?"L":"R";}
+        if(twoHandTest){name="rifle";side=handMode=="auto"?(stockLeft?"L":"R"):handMode;}
         bool firing=Gun(name)||name=="shot";
         if(firing&&origin!="Preview")side=ResolveHand(side,origin);
         bool supported=twoHandTest||(firing&&origin!="Preview"&&Supporting(side,Now));

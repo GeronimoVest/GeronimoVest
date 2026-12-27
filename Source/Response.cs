@@ -126,7 +126,14 @@ partial class Bridge {
         }
         if(n=="shot"&&e.support&&(e.key=="pistol"||e.key=="rifle"||e.key=="smg"||e.key=="suppressed")){
             int percent=Math.Min(65,Gain("support"));
-            for(int i=0;i<40;i++)if(a[i]>0 && (i%4<2)==(c==0))a[i^3]=(a[i]*percent+50)/100;
+            // Keep the firing side's complete front/back pattern. Confine
+            // support to two shoulder points per panel with a softer inner point.
+            int edge=(l^flip)?0:3;
+            for(int panel=0;panel<=20;panel+=20)for(int j=0;j<2;j++){
+                int i=panel+(j==0?edge:edge==3?2:1);
+                int echo=(a[i]*percent+50)/100;
+                a[i^3]=Math.Max(0,Math.Min(a[i]-1,j==0?echo:echo/2));
+            }
         }
         return a;
     }
@@ -202,6 +209,11 @@ partial class Bridge {
             var test=new Effect{name="shot",key=k,side=h,support=true};
             int[] frame=Shape(test);
             Check(frame[outer]>frame[outer^3]&&frame[outer^3]>0);
+            Check(frame[outer+4]>0&&frame[(outer^3)+4]==0);
+            test.travel=true;test.stage=1;frame=Shape(test);
+            Check(frame[20+outer]>frame[20+(outer^3)]&&frame[20+(outer^3)]>0);
+            Check(frame.Take(20).Sum()==0&&frame[24+(outer^3)]==0);
+            test.stage=0;test.travel=false;
             SetGain("support",0);Check(Shape(test)[outer^3]==0);SetGain("support",35);
         }
         flip=false;

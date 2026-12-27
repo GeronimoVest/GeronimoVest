@@ -25,7 +25,15 @@ server.on('upgrade',(req,socket)=>{
    for(let i=0;i<60;i++)setTimeout(()=>{stamps.push(performance.now());udp.send(Buffer.from("TEST direct rifle"),49331,"127.0.0.1")},3250+100*i);
  }
  const test=(n,s)=>setTimeout(()=>udp.send(Buffer.from(s),49331,'127.0.0.1'),n);
- if(process.env.V154){
+ if(process.env.HAND155){
+   for(const [n,s] of [[3270,"GRV1 GRIP L DOWN"],[3290,"GRV1 GRIP R DOWN"],
+    [3310,"GRV1 TRIGGER L DOWN"],[3420,"GRV1 TRIGGER L UP"],[3590,"TEST shot"],
+    [3720,"GRV1 TRIGGER R DOWN"],[3840,"GRV1 TRIGGER R UP"],[3990,"TEST shot"],
+    [4060,"GRV1 GRIP L HOLD"],[4080,"GRV1 GRIP R HOLD"],[4150,"GRV1 TRIGGER L DOWN"],
+    [4190,"TEST direct pistol"],[4250,"GRV1 TRIGGER L UP"],[4440,"GRV1 TRIGGER R DOWN"],
+    [4490,"TEST direct pistol"],[4530,"GRV1 TRIGGER R UP"],[4680,"GRV1 TRIGGER L DOWN"],
+    [4800,"GRV1 TRIGGER L UP"]])test(n,s);
+ }else if(process.env.V154){
  for(const [n,s] of [[3300,"direct rifle"],[3560,"direct rifle"],[4020,"blast"],[4600,"direct hotblast"],[5100,"direct kick"],[5150,"direct stock"]])test(n,"TEST "+s);
  }else if(process.env.V153){
    for(const [n,s] of [[3300,"holster"],[3500,"holster"],[3900,"whiz"],[4400,"hotblast"]])test(n,"TEST direct "+s);
@@ -89,6 +97,17 @@ const duration=x=>x.Submit[0].Frame.DurationMillis;
 const lit=(x,p)=>x.Submit[p].Frame.DotPoints.filter(d=>d.intensity>0).map(d=>d.index).join(',');
 if(frames.some(x=>x.Submit.some(p=>p.Frame.DotPoints.some(d=>d.intensity>85))))finish('unsafe level');
 console.log(frames.map(duration));
+if(process.env.HAND155){
+ if(frames.map(duration).join()!=="70,70,45,45")finish("unexpected shot count, dry pull or duration");
+ frames.forEach((x,i)=>{
+   let primary=i%2?3:0, support=primary^3;
+   for(let panel of [0,1]){
+    if(val(x,primary,panel)<=val(x,support,panel)||!val(x,support,panel)||val(x,support+4,panel))finish("primary strength or echo footprint");
+    for(let k=0;k<20;k++)if(val(x,k,panel)!==val(frames[i^1],k^3,panel))finish("recoil symmetry");
+   }
+ });
+ console.log("PASS dual grip late audio rifle, direct pistol, left/right mirrors, no dry recoil");finish();
+}
 if(process.env.V154){
  if(val(frames[2],8)!==11||val(frames[8],8)!==38)finish("guard or direct blast");
  if(!frames.slice(14).some(x=>val(x,0)>0&&val(x,9)>0)||!frames.slice(14).some(x=>val(x,12,1)>0))finish("kick overlap");
