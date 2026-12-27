@@ -66,7 +66,7 @@ partial class Bridge {
     static string path=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Geronimo","Saved","GeronimoVest.events");
     static bool Adapter {get{return Now-Interlocked.Read(ref lastDirect)<11000;}}
     class Effect {
-        public string name,side,origin,key;public long time;public int stage,power=100;public long until,began;public int[] frame;public bool echo,travel,support;
+        public string name,side,origin,key;public long time;public int stage,power=100;public long until,began;public int[] frame;public bool echo,travel,support,guarded;
     }
     static readonly object queueLock=new object();
     static readonly List<Effect> queued=new List<Effect>();
@@ -74,7 +74,7 @@ partial class Bridge {
     static readonly List<Effect> activeEffects=new List<Effect>();
     static bool Boom(string n){return n=="blast"||n=="near"||n=="bang"||n=="flashbang";}
     static string Lane(Effect e){
-        return Boom(e.name)?"blast":e.name=="shot"?"shot"+e.side:e.name=="hit"?"hit":e.name=="whiz"?"whiz":"contact";
+        return Boom(e.name)?"blast":e.name=="shot"?"shot"+e.side:e.name=="hit"?"hit":e.name=="whiz"?"whiz":e.name=="kick"?"kick":"contact";
     }
     static int Priority(string name){
         switch(name){case "near":case "blast":case "bang":case "flashbang":return 5;case "hit":return 4;case "holster":case "kick":case "reload":case "slide":case "bump":return 3;case "shot":case "grab":case "release":case "stock":return 2;default:return 1;}
@@ -141,6 +141,22 @@ partial class Bridge {
             output[i]=Math.Min(85,Math.Max(output[i],e.frame[i]));
         return output;
     }
+    // Use accepted events only. The audio mix cannot prove a grenade was absent.
+    static bool GuardBlast(Effect e){
+        if(!burstGuard||!dynamicBlast||e.origin!="Audio"||e.name!="blast"||e.power>110)return false;
+        long kick,last,previous;
+        return (recent.TryGetValue("kick",out kick)&&e.time>=kick&&e.time-kick<=200)||
+            (recent.TryGetValue("lastFire",out last)&&recent.TryGetValue("priorFire",out previous)&&
+             e.time>=last&&e.time-last<=650&&last-previous<=1100);
+    }
+    static void TestBurstGuard(){
+        var b=new Effect{name="blast",origin="Audio",time=2000,power=105};
+        Check(!GuardBlast(b));recent["lastFire"]=1460;Check(!GuardBlast(b));
+        recent["priorFire"]=500;Check(GuardBlast(b));b.time=2111;Check(!GuardBlast(b));
+        recent["kick"]=2000;Check(GuardBlast(b));b.power=111;Check(!GuardBlast(b));
+        b.power=100;b.origin="Game";Check(!GuardBlast(b));b.origin="Audio";
+        burstGuard=false;Check(!GuardBlast(b));burstGuard=true;recent.Clear();
+    }
     static string FilterEffect(Effect e,long t){
         long prev;
         if(t-e.time>190)return "expired";
@@ -157,7 +173,7 @@ partial class Bridge {
             (q.side==e.side||ActiveHand(t)=="U") && Math.Abs(q.time-e.time)<55))return "direct shot";
         if(shot && recent.TryGetValue(Lane(e)+(e.origin=="Audio"?"Game":"Audio"),out prev)
             && e.time-prev<(e.origin=="Audio"?115:55))return "paired shot";
-        if(recent.TryGetValue(shot||Boom(e.name)?Lane(e):e.name,out prev)&&e.time-prev<hold)return "repeat";
+        if(recent.TryGetValue(shot||Boom(e.name)?Lane(e):e.name,out prev)&&e.time-prev<hold&&!(e.origin=="Game"&&Boom(e.name)&&activeEffects.Exists(q=>q.guarded)))return "repeat";
         if((e.name=="stock"||e.name=="optic")&&recent.TryGetValue(e.name=="stock"?"optic":"stock",out prev)&&e.time-prev<140)return "handling overlap";
         if(e.origin=="Audio"&&(e.name=="stock"||e.name=="optic")&&recent.TryGetValue("gear",out prev)&&e.time-prev<150)return "gear overlap";
         if(e.origin=="Estimate"&&recent.TryGetValue("hit",out prev)&&e.time-prev<480)return "hit priority";
@@ -182,6 +198,8 @@ partial class Bridge {
                     }else Note(e.origin,"NVG","Filtered: disabled, absent or cooling down",e.time);
                     continue;
                 }
+                e.guarded=GuardBlast(e);
+                if(e.guarded)e.power=(e.power*45+50)/100;
                 string lane=Lane(e);
                 var old=activeEffects.Find(q=>Lane(q)==lane);
                 if(old!=null){
@@ -194,9 +212,13 @@ partial class Bridge {
                 e.travel=through;
                 if(e.origin!="Preview"){
                     recent[e.name=="shot"||Boom(e.name)?lane:e.name]=e.time;
-                    if(e.name=="shot"){recent[lane+e.origin]=e.time;if(e.origin=="Game")recent["lastGameShot"]=e.time;MarkShot();}
+                    if(e.name=="shot"){
+                        long last;
+                        if(recent.TryGetValue("lastFire",out last))recent["priorFire"]=last;
+                        recent["lastFire"]=e.time;
+                        recent[lane+e.origin]=e.time;if(e.origin=="Game")recent["lastGameShot"]=e.time;MarkShot();}
                     if(e.name=="holster"||e.name=="reload"||e.name=="slide"||e.name=="bump")recent["gear"]=e.time;
-                    if(e.origin=="Game"&&lane=="contact")recent["contact"]=e.time;
+                    if(e.origin=="Game"&&(lane=="contact"||lane=="kick"))recent["contact"]=e.time;
                 }
                 activeEffects.Add(e);
             }
@@ -221,7 +243,7 @@ partial class Bridge {
         source=latest.origin;lastEvent=latest.name;
         Emit(v,Composite(activeEffects),(int)Math.Max(1,boundary-t),source+" / "+latest.name,0);
         foreach(var e in activeEffects)if(e.began==t)
-            Note(e.origin,(e.name=="shot"?"shot "+e.key+(e.support&&Gain("support")>0?" +support":""):e.name)+" "+e.side,"Sent "+e.stage+"/"+Stages(e),e.time);
+            Note(e.origin,(e.name=="shot"?"shot "+e.key+(e.support&&Gain("support")>0?" +support":""):e.guarded?"blast [guard]":e.name)+" "+e.side,"Sent "+e.stage+"/"+Stages(e),e.time);
         return true;
     }
     static void CheckPatterns(){

@@ -1,11 +1,14 @@
-## 1.5.3 · High Ground
+## 1.5.4 · Close Quarters
 
-- **Automatic exit.** Start the bridge before SteamVR as usual. After the first game detection, three consecutive checks without Geronimo close the bridge. A short process restart cancels the countdown. Dropping the vest or ending an OpenXR session alone does not close it.
-- **Holster thump.** Equipment adds a two-stage front chest test at 110% of master. Optional Holster assist estimates stowing from game audio. It starts off because magazine handling can feel identical. The experimental adapter also accepts a local holster sound.
-- **Flybys.** A supported WHIZ event brushes the upper shoulder in two steps, independently of handling. Tune Bullet whiz in Damage. This requires the optional adapter.
-- **Close explosions.** Dynamic blasts give more force to high-energy full blasts. The adapter can report a close grenade or breach within 200 game units. The output cap stays at 85.
-- **Profiles.** The first launch imports your active v1.5.2 configuration without resetting saved preferences. Snap assist and Firm stock still default to On.
+- **Burst guard** starts on in Interactions. With Dynamic blasts enabled, lower-power full blasts detected from audio use 45% of their usual power after rapid fire or a door kick. An actual explosion in this window may also feel softer. Switch the guard off to compare.
+- **Door kicks** now run independently of stock, grab and equipment cues. Those cues can overlap the kick instead of replacing its follow-through.
+- **Diagnostics → Save on exit** is optional and off by default. Capture up to 5,000 recent text events locally, including guarded blasts, before the bridge automatically closes. No audio or images are stored.
+- **Upgrade** imports the active 1.5.3 profile. Automatic exit, Snap assist and Firm stock remain available. Other saved slots stay in the earlier version folder.
 
-[Illustrated review](https://geronimovest.github.io/GeronimoVest/GeronimoVest-1.5.3-Review.html) · [Setup and demo](https://geronimovest.github.io/GeronimoVest/)
+[Watch Close Quarters](https://geronimovest.github.io/GeronimoVest/#videos) · [Download 1080p60](https://github.com/GeronimoVest/GeronimoVest/releases/download/v1.5.4/GeronimoVest-1.5.4-Close-Quarters.mp4)
 
-Unsigned Windows x64 build. Test at low intensity. Live hardware and game callbacks remain unverified.
+The one-minute edit shows the original pre-update vest indicators. Music from the gameplay recording matches the earlier Magic Club edit credited to [LED Spirals · Le Castle Vania](https://www.youtube.com/watch?v=7Pv0u7uMn-g). Gameplay and soundtrack are outside the MIT code license. Contains simulated gunfire and flashes. Playback does not trigger a vest.
+
+[Illustrated review](https://geronimovest.github.io/GeronimoVest/GeronimoVest-1.5.4-Review.html) · [Setup](https://geronimovest.github.io/GeronimoVest/Installation.txt)
+
+Unsigned Windows build. Test at low intensity. Physical latency and live game behavior remain unverified.

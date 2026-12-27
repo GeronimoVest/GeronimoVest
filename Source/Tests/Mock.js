@@ -13,7 +13,8 @@ server.on('upgrade',(req,socket)=>{
  socket.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: '+hash+'\r\n\r\n');
  function send(s){udp.send(Buffer.from('GRV1 '+s),49331,'127.0.0.1')}
  const status=Buffer.from(JSON.stringify({ConnectedPositions:['Vest']}));
- socket.write(Buffer.concat([Buffer.from([129,status.length]),status]));
+ // Keep the first frame separate from the HTTP upgrade for the .NET Framework client.
+ setTimeout(()=>socket.write(Buffer.concat([Buffer.from([129,status.length]),status])),60);
  setTimeout(()=>send('READY'),1150);
  setTimeout(()=>send('END'),1300);
  setTimeout(()=>send('READY'),1410);
@@ -24,7 +25,9 @@ server.on('upgrade',(req,socket)=>{
    for(let i=0;i<60;i++)setTimeout(()=>{stamps.push(performance.now());udp.send(Buffer.from("TEST direct rifle"),49331,"127.0.0.1")},3250+100*i);
  }
  const test=(n,s)=>setTimeout(()=>udp.send(Buffer.from(s),49331,'127.0.0.1'),n);
- if(process.env.V153){
+ if(process.env.V154){
+ for(const [n,s] of [[3300,"direct rifle"],[3560,"direct rifle"],[4020,"blast"],[4600,"direct hotblast"],[5100,"direct kick"],[5150,"direct stock"]])test(n,"TEST "+s);
+ }else if(process.env.V153){
    for(const [n,s] of [[3300,"holster"],[3500,"holster"],[3900,"whiz"],[4400,"hotblast"]])test(n,"TEST direct "+s);
  }else if(process.env.GEAR){
    for(const [n,s] of [[3300,"GRV1 TRIGGER L DOWN"],[3350,"TEST direct pistol"],[3500,"GRV1 GRIP R DOWN"],[3540,"TEST direct rifle"],[3700,"GRV1 GRIP R UP"],[3710,"GRV1 TRIGGER L HOLD"],[3750,"TEST direct rifle"],[3980,"TEST direct reload"],[4380,"TEST direct slide"],[4700,"TEST direct bump"],[5000,"TEST direct hit"],[5520,"TEST direct nvg"]])test(n,s);
@@ -86,6 +89,11 @@ const duration=x=>x.Submit[0].Frame.DurationMillis;
 const lit=(x,p)=>x.Submit[p].Frame.DotPoints.filter(d=>d.intensity>0).map(d=>d.index).join(',');
 if(frames.some(x=>x.Submit.some(p=>p.Frame.DotPoints.some(d=>d.intensity>85))))finish('unsafe level');
 console.log(frames.map(duration));
+if(process.env.V154){
+ if(val(frames[2],8)!==11||val(frames[8],8)!==38)finish("guard or direct blast");
+ if(!frames.slice(14).some(x=>val(x,0)>0&&val(x,9)>0)||!frames.slice(14).some(x=>val(x,12,1)>0))finish("kick overlap");
+ console.log("PASS guarded audio blast, full direct blast, stock during kick and rear follow-through");finish();
+}
 if(process.env.V153){
  if(frames.map(duration).join()!=="78,52,36,32,45,90,70,50,50,50")finish("153 durations");
  if(val(frames[0],5)!==28||lit(frames[0],1)||val(frames[1],5)!==12)finish("holster panel");

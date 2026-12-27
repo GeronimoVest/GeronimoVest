@@ -1,4 +1,4 @@
--- GeronimoVest 1.5.3. Optional read-only gameplay event adapter for UE4SS.
+-- GeronimoVest 1.5.4. Optional read-only gameplay event adapter for UE4SS.
 -- No game object properties are assigned. No access to remote player state is needed.
 local root = os.getenv and os.getenv("LOCALAPPDATA")
 if not root or root == "" then

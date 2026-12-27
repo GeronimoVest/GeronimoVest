@@ -15,7 +15,7 @@ partial class Bridge {
         Label status,percent,stats,state,help,audioInfo,directInfo,profileNote,saveState;
         Label handReadout,exportNote,latency;
         Button holsterMode,face,faceTest;Label headInfo;
-        Button snapMode,firmMode,dynamicMode,strictMode,rawMode;
+        Button guardMode,reviewMode,snapMode,firmMode,dynamicMode,strictMode,rawMode;
         readonly List<Button> hands=new List<Button>(),slots=new List<Button>();
         readonly string[] handKeys={"auto","L","R"};
         Label[] values=new Label[4];
@@ -117,12 +117,12 @@ partial class Bridge {
         void ExportJournal(){
             if(testing)return;
             try{
-                using(var dialog=new SaveFileDialog{Title="Export recent events",Filter="Text log (*.txt)|*.txt",FileName="GeronimoVest-1.5.3-"+DateTime.Now.ToString("yyyyMMdd-HHmmss")+".txt",RestoreDirectory=true}){
+                using(var dialog=new SaveFileDialog{Title="Export recent events",Filter="Text log (*.txt)|*.txt",FileName="GeronimoVest-1.5.4-"+DateTime.Now.ToString("yyyyMMdd-HHmmss")+".txt",RestoreDirectory=true}){
                     if(dialog.ShowDialog(this)!=DialogResult.OK)return;
                     string[] rows=History();
                     if(rows.Length==0){exportNote.Text="No events yet.";return;}
                     Array.Reverse(rows);
-                    WriteConfig(dialog.FileName,"GeronimoVest 1.5.3   "+DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss zzz")+Environment.NewLine
+                    WriteConfig(dialog.FileName,"GeronimoVest 1.5.4   "+DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss zzz")+Environment.NewLine
                         +"Local time | Source | Event | Result and bridge delay"+Environment.NewLine+String.Join(Environment.NewLine,rows)+Environment.NewLine);
                     exportNote.Text="Exported "+rows.Length+" recent events.";
                 }
@@ -143,11 +143,11 @@ partial class Bridge {
             testing=test||mock;
             if(!testing)LoadStartupSettings();
             saved=CurrentConfig();
-            Text="Geronimo  /  Vest Bridge  1.5.3";BackColor=ink;ForeColor=Color.White;DoubleBuffered=true;
+            Text="Geronimo  /  Vest Bridge  1.5.4";BackColor=ink;ForeColor=Color.White;DoubleBuffered=true;
             AutoScaleMode=AutoScaleMode.None;ClientSize=new Size(938,654);
             FormBorderStyle=FormBorderStyle.FixedSingle;MaximizeBox=false;StartPosition=FormStartPosition.CenterScreen;
             Line(this,"GERONIMO",24,16,177,36,26,Color.White,true);
-            Line(this,"VEST BRIDGE   /   1.5.3",26,50,174,22,12,accent,true);
+            Line(this,"VEST BRIDGE   /   1.5.4",26,50,174,22,12,accent,true);
             status=Line(this,"",226,17,291,30,18,Color.White,true);
             saveState=Line(this,"",227,49,297,22,13,muted);
             Line(this,"MASTER",538,28,70,32,12,muted,true);
@@ -191,7 +191,8 @@ partial class Bridge {
             flash=Btn(p,"",472,239,216,()=>flashOn=!flashOn);
             Line(p,"Flash assist estimates hits from a red flash and game audio. Keep the game mirror visible in the foreground. No images are saved.",23,293,655,58,15,muted);
             Line(p,"Direction depends on the game adapter. A sound alone cannot locate a wound.",23,357,650,53,15,muted);
-            p=Page("Interactions","Adjust each effect relative to its normal strength. Set a level to zero to mute that cue.");
+            p=Page("Interactions","Burst guard softens ambiguous audio blasts after repeated shots or a kick.");
+            guardMode=Btn(p,"",457,13,231,()=>burstGuard=!burstGuard,false,33);guardMode.BringToFront();
             Row(p,83,"Door kick","kick","kick");Row(p,130,"Grab","grab","grab");Row(p,177,"Handling","handling","handling");
             Row(p,224,"Optic click","optic","optic");Row(p,271,"Target","aim","aim");
             Row(p,318,"Pickup","pickup","pickup");handling=Btn(p,"",23,360,209,()=>light=!light);
@@ -207,11 +208,13 @@ partial class Bridge {
 
 
             p=Page("Diagnostics","Newest first. A sent frame confirms submission to Player, not physical feedback.");
+            reviewMode=Btn(p,"",457,13,231,()=>saveReview=!saveReview,false,33);reviewMode.BringToFront();
+            reviewMode.AccessibleDescription="Save the last session log locally when the bridge closes.";
             Line(p,"TIME                         SOURCE                    EVENT                    RESULT  /  DELAY",24,83,660,28,13,accent,true);
             latency=Line(p,"",23,335,665,33,15,accent,true);
             history=new ListBox{Bounds=new Rectangle(23,119,665,211),IntegralHeight=false,BackColor=ink,ForeColor=Color.White,BorderStyle=BorderStyle.None,Font=new Font("Consolas",14,GraphicsUnit.Pixel),HorizontalScrollbar=true};p.Controls.Add(history);
             Btn(p,"Export log…",23,379,185,ExportJournal,true);
-            exportNote=Line(p,"Includes recent events in chronological order.",223,377,465,43,14,muted);
+            exportNote=Line(p,"Save on exit keeps the last session log in the settings folder.",223,377,465,43,14,muted);
             p=Page("Profiles","Select a vest manually. Each slot starts with your current settings and saves changes separately.");
             foreach(string slot in new[]{"General","X40","Pro"}){
                 string key=slot;
@@ -231,7 +234,7 @@ partial class Bridge {
             Box(p,23,291,665,1,soft);
             Btn(p,"Reset to defaults",23,323,209,()=>Profile(3));
             Line(p,"Restore 25% master strength and original controls. Named snapshots remain available.",255,307,431,69,15,muted);
-            Line(p,testing?@"%LOCALAPPDATA%\GeronimoVest\1.5.3":configDir,23,389,664,34,13,muted);
+            Line(p,testing?@"%LOCALAPPDATA%\GeronimoVest\1.5.4":configDir,23,389,664,34,13,muted);
             p=Page("Calibration","Choose the firing hand or use automatic detection. Tests bypass the hand lock.");
             for(int i=0;i<3;i++){
                 string key=handKeys[i];
@@ -331,6 +334,8 @@ partial class Bridge {
             face.Text=faceOn?"NVG face tap: On":"NVG face tap: Off";
             headInfo.Text=headPresent?"Head detected":"Head not detected";
             faceTest.Enabled=faceOn&&headPresent&&detected&&!paused;
+            reviewMode.Text=saveReview?"Save on exit: On":"Save on exit: Off";
+            guardMode.Text=burstGuard?"Burst guard: On":"Burst guard: Off";
             holsterMode.Text=holsterAssist?"Holster assist: On":"Holster assist: Off";
             snapMode.Text=stockAssist?"Snap assist: On":"Snap assist: Off";firmMode.Text=firmStock?"Firm stock: On":"Firm stock: Off";
             echo.Text=echoOn?"Hit echo: On":"Hit echo: Off";int index=Array.IndexOf(weaponKeys,weapon);weapons.Text="Weapon: "+weaponLabels[index]+"   ▼";foreach(ToolStripMenuItem item in weaponMenu.Items)item.Checked=item.Text==weaponLabels[index];shots.Text=through?"Front then back":"Front + back";
@@ -374,9 +379,9 @@ partial class Bridge {
             Check(!stockAssist&&!firmStock&&handMode=="L"&&strictShots&&rawHandling&&!dynamicBlast);
             SetGain("retrigger",5);SetGain("rear",85);
             Check(Gain("retrigger")==50);
-            var state1=CaptureSettings();ApplySettings(null);Check(stockAssist&&firmStock&&Gain("shotgun")==100 && weapon=="auto");
+            burstGuard=false;saveReview=true;var state1=CaptureSettings();ApplySettings(null);Check(burstGuard&&!saveReview);Check(stockAssist&&firmStock&&Gain("shotgun")==100 && weapon=="auto");
             Check(handMode=="auto"&&!strictShots&&!rawHandling&&dynamicBlast&&Gain("rear")==45&&Gain("retrigger")==100);
-            ApplySettings(state1);Check(CaptureSettings()==state1&&weapon=="shotgun"&&Gain("shotgun")==145);
+            ApplySettings(state1);Check(!burstGuard&&saveReview&&CaptureSettings()==state1&&weapon=="shotgun"&&Gain("shotgun")==145);
             try{ApplySettings(state1.Replace("strength=25","strength=900"));Check(false);}catch(InvalidDataException){}
             try{ApplySettings(state1.Replace("handMode=L","handMode=X"));Check(false);}catch(InvalidDataException){}
             Check(CaptureSettings()==state1);

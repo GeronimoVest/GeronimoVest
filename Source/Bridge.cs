@@ -66,7 +66,7 @@ partial class Bridge {
         Check(!watch.Scan(true)); // A replacement process cancels pending exit.
         Check(!watch.Scan(false) && !watch.Scan(false) && watch.Scan(false));
         Console.WriteLine("PASS  Initial wait, short process gaps, automatic close after exit");
-        Check(DamageFlash.GreenSelfTest());TestHands();CheckPatterns();TestResponses();strength=45;
+        Check(DamageFlash.GreenSelfTest());TestHands();CheckPatterns();TestBurstGuard();TestResponses();strength=45;
         Check(Parse("GRV1 L 1 0 150",0)); int[] v=Frame(1);
         Check(v.Length==40 && v[0]==45 && v[20]>0 && v[3]==0);
         Check(Parse("GRV1 R 0.25 45 0",10)); Check(Frame(11)[3]==22 && Frame(11)[0]==45);
@@ -105,7 +105,8 @@ partial class Bridge {
                     try{
                         if(mock){while(!stop && Now<12000)Thread.Sleep(20);}
                         else using(var form=new Dashboard())Application.Run(form);
-                    } finally {stop=true;worker.Join(3200);if(capture!=null)capture.Join(1300);}
+                    } finally {stop=true;worker.Join(3200);if(capture!=null)capture.Join(1300);
+                        if(!mock&&saveReview)SaveReview();}
                 }
             }
             return 0;

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.5.4 · Close Quarters
+
+- **Burst guard** starts on in Interactions. With Dynamic blasts enabled, lower-power full blasts detected from audio use 45% of their usual power after rapid fire or a door kick. An actual explosion in this window may also feel softer. Switch the guard off to compare.
+- **Door kicks** now run independently of stock, grab and equipment cues. Those cues can overlap the kick instead of replacing its follow-through.
+- **Diagnostics → Save on exit** is optional and off by default. Capture up to 5,000 recent text events locally, including guarded blasts, before the bridge automatically closes. No audio or images are stored.
+- **Upgrade** imports the active 1.5.3 profile. Automatic exit, Snap assist and Firm stock remain available. Other saved slots stay in the earlier version folder.
+
 ## 1.5.3 · High Ground
 
 - **Automatic exit.** Start the bridge before SteamVR as usual. After the first game detection, three consecutive checks without Geronimo close the bridge. A short process restart cancels the countdown. Dropping the vest or ending an OpenXR session alone does not close it.

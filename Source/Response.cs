@@ -4,6 +4,17 @@ using System.Collections.Generic;
 using System.Linq;
 partial class Bridge {
     static readonly Queue<string> journal=new Queue<string>();
+    static readonly Queue<string> sessionLog=new Queue<string>();
+    static void SaveReview(){
+        string[] rows;
+        lock(journal)rows=sessionLog.ToArray();
+        if(rows.Length==0)return;
+        WriteConfig(Path.Combine(configDir,"Last-session.txt"),
+            "GeronimoVest 1.5.4 | "+DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss zzz")+Environment.NewLine+
+            "Last "+rows.Length+" events | "+ShotStats()+Environment.NewLine+
+            "Local time | Source | Event and side | Result and bridge delay"+Environment.NewLine+
+            string.Join(Environment.NewLine,rows)+Environment.NewLine);
+    }
     static readonly Queue<long> shotDelays=new Queue<long>();
     static string ShotStats(){
         lock(journal){
@@ -21,6 +32,7 @@ partial class Bridge {
                 if(shotDelays.Count>=100)shotDelays.Dequeue();
                 shotDelays.Enqueue(delay);
             }
+            if(saveReview){if(sessionLog.Count>=5000)sessionLog.Dequeue();sessionLog.Enqueue(row);}
             while(journal.Count>=150)journal.Dequeue();journal.Enqueue(row);}
     }
     static string[] History(){lock(journal)return journal.Reverse().ToArray();}

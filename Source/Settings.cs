@@ -10,7 +10,7 @@ partial class Bridge {
     static volatile string weapon="auto";
     static volatile bool directional=true,gripAssist=false;
     static volatile string handMode="auto";
-    static volatile bool holsterAssist,stockAssist=true,firmStock=true,faceOn,headPresent;
+    static volatile bool burstGuard=true,saveReview,holsterAssist,stockAssist=true,firmStock=true,faceOn,headPresent;
     static volatile bool dynamicBlast=true,strictShots=false,rawHandling=false;
     static int DefaultGain(string k){
         switch(k){
@@ -43,7 +43,7 @@ partial class Bridge {
         int i=Array.IndexOf(gainKeys,key);
         if(i>=0)Volatile.Write(ref gains[i],Math.Max(MinimumGain(key),Math.Min(MaxGain(key),value)));
     }
-    static readonly string configDir=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"GeronimoVest","1.5.3");
+    static readonly string configDir=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"GeronimoVest","1.5.4");
     static readonly string configFile=Path.Combine(configDir,"current.ini");
     static string vestSlot="General";
     static bool ValidSlot(string slot){return slot=="General"||slot=="X40"||slot=="Pro";}
@@ -81,6 +81,7 @@ partial class Bridge {
         bool[] flags={flip,enabled,stockLeft,echoOn,through,flashOn,light,directional,gripAssist,dynamicBlast,strictShots,rawHandling};
         for(int i=0;i<flags.Length;i++)s.AppendLine(switchNames[i]+"="+(flags[i]?"1":"0"));
         foreach(var key in gainKeys)s.AppendLine("gain."+key+"="+Gain(key));
+        s.AppendLine("burstGuard="+(burstGuard?"1":"0")).AppendLine("saveReview="+(saveReview?"1":"0"));
         s.AppendLine("holsterAssist="+(holsterAssist?"1":"0"));
         s.AppendLine("stockAssist="+(stockAssist?"1":"0")).AppendLine("firmStock="+(firmStock?"1":"0"));
         return s.ToString();
@@ -105,6 +106,8 @@ partial class Bridge {
         string choice=data==null?"auto":d["weapon"],hand=data==null?"auto":d["handMode"];
         if(hand!="auto"&&hand!="L"&&hand!="R")throw new InvalidDataException("Unknown trigger hand.");
         if(Array.IndexOf(weaponKeys,choice)<0)throw new InvalidDataException("Unknown weapon.");
+        bool guard=!d.ContainsKey("burstGuard")||number("burstGuard",0,0,1)==1;
+        bool review=d.ContainsKey("saveReview")&&number("saveReview",0,0,1)==1;
         bool stow=d.ContainsKey("holsterAssist") && number("holsterAssist",0,0,1)==1;
         bool assist=!d.ContainsKey("stockAssist") || number("stockAssist",0,0,1)==1;
         bool firm=!d.ContainsKey("firmStock") || number("firmStock",0,0,1)==1;
@@ -113,7 +116,7 @@ partial class Bridge {
         for(int i=0;i<flags.Length;i++)flags[i]=number(switchNames[i],flags[i]?1:0,0,1)==1;
         int[] values=Array.ConvertAll(gainKeys,k=>!d.ContainsKey("gain."+k) && (k=="holster"||k=="reload"||k=="slide"||k=="bump"||k=="support")?DefaultGain(k):number("gain."+k,DefaultGain(k),MinimumGain(k),MaxGain(k)));
         for(int i=0;i<values.Length;i++)Volatile.Write(ref gains[i],values[i]);
-        holsterAssist=stow;stockAssist=assist;firmStock=firm;weapon=choice;strength=level;flip=flags[0];enabled=flags[1];stockLeft=flags[2];echoOn=flags[3];
+        burstGuard=guard;saveReview=review;holsterAssist=stow;stockAssist=assist;firmStock=firm;weapon=choice;strength=level;flip=flags[0];enabled=flags[1];stockLeft=flags[2];echoOn=flags[3];
         through=flags[4];flashOn=flags[5];light=flags[6];directional=flags[7];gripAssist=flags[8];
         dynamicBlast=flags[9];strictShots=flags[10];rawHandling=flags[11];handMode=hand;
     }
@@ -134,7 +137,8 @@ partial class Bridge {
         if(settingsLoaded||mock)return;
         settingsLoaded=true;
         try{
-            var previous=Path.Combine(Path.GetDirectoryName(configDir),"1.5.2","current.ini");
+            var previous=Path.Combine(Path.GetDirectoryName(configDir),"1.5.3","current.ini");
+            if(!File.Exists(previous))previous=Path.Combine(Path.GetDirectoryName(configDir),"1.5.2","current.ini");
             bool legacyDefaults=!File.Exists(previous);
             if(legacyDefaults)previous=Path.Combine(Path.GetDirectoryName(configDir),"1.5.1","current.ini");
             if(!File.Exists(previous))previous=Path.Combine(Path.GetDirectoryName(configDir),"1.5.0","current.ini");
