@@ -4,32 +4,37 @@
 
 **Windows PC VR feedback for GERONIMO and the bHaptics TactSuit X40 or Pro.** Try a left-handed pistol shot, a right-handed rifle burst and a sequence of explosions. Calibrate the front and back response and save separate settings for each vest.
 
-**[Download v1.5.4](https://github.com/GeronimoVest/GeronimoVest/releases/download/v1.5.4/GeronimoVest-1.5.4.zip)** · [Installation](docs/Installation.txt) · [First session](docs/How-to-Launch-Mod.txt) · [What's new](CHANGELOG.md)
+**[Download v1.5.5](https://github.com/GeronimoVest/GeronimoVest/releases/download/v1.5.5/GeronimoVest-1.5.5.zip)** · [Installation](docs/Installation.txt) · [First session](docs/How-to-Launch-Mod.txt) · [What's new](CHANGELOG.md)
 
-[Watch Close Quarters](https://geronimovest.github.io/GeronimoVest/#videos) · [Download 1080p60](https://github.com/GeronimoVest/GeronimoVest/releases/download/v1.5.4/GeronimoVest-1.5.4-Close-Quarters.mp4)
+[Watch Pulse Check](https://geronimovest.github.io/GeronimoVest/#videos) · [Download 1080p60](https://github.com/GeronimoVest/GeronimoVest/releases/download/v1.5.5/GeronimoVest-1.5.5-Pulse-Check.mp4)
 
-The one-minute edit shows the original pre-update vest indicators. Music from the gameplay recording matches the earlier Magic Club edit credited to [LED Spirals · Le Castle Vania](https://www.youtube.com/watch?v=7Pv0u7uMn-g). Gameplay and soundtrack are outside the MIT code license. Contains simulated gunfire and flashes. Playback does not trigger a vest.
+The one-minute demo shows the original 1.5.4 indicators that informed this update. It does not drive your vest. Music from the supplied recording is credited to Mick Gordon, “SkullHacker”. Music and gameplay are outside the MIT code license. Contains flashes and simulated gunfire.
 
 [Watch Trigger to TactSuit](https://www.youtube.com/watch?v=EaHw8M6XPGE) · [Watch Range to Contact · 39-second demo](https://www.youtube.com/watch?v=cCaTl4QVaao)
 
-![Dashboard showing connection checks, master strength and the Steam launcher](docs/images/dashboard.png)
+![Dashboard showing connection checks, master strength and the Steam launcher](docs/images/start155.png)
 
-## 1.5.4 · Close Quarters
+## 1.5.5 · Pulse Check
 
-- **Burst guard** starts on in Interactions. With Dynamic blasts enabled, lower-power full blasts detected from audio use 45% of their usual power after rapid fire or a door kick. An actual explosion in this window may also feel softer. Switch the guard off to compare.
-- **Door kicks** now run independently of stock, grab and equipment cues. Those cues can overlap the kick instead of replacing its follow-through.
-- **Diagnostics → Save on exit** is optional and off by default. Capture up to 5,000 recent text events locally, including guarded blasts, before the bridge automatically closes. No audio or images are stored.
-- **Upgrade** imports the active 1.5.3 profile. Automatic exit, Snap assist and Firm stock remain available. Other saved slots stay in the earlier version folder.
+- **Left-primary recoil.** With both grips steady, a late audio shot follows the last unambiguous trigger release for up to 230 ms. The primary shoulder keeps the full pattern and the support shoulder has a smaller footprint. Manual hand locks still take priority.
+- **Backpack.** Grip above or behind the same shoulder for a rising four-step rumble. Release there for a descending rumble. This estimates motion without identifying the item.
+- **Injury pulse.** Repeated red swells trigger an accelerating double beat from the upper-left chest toward the outside of the ribs. The independent near-miss control adds three fading beats for a brief pale blur.
+- **Event haptics.** Filter 25 controls by category, tune the yellow sliders and test effects. Use Pulse & pack for separate left/right previews. All nine earlier pages remain.
+- **Upgrade.** The bridge imports the active 1.5.4 profile. It still waits for the game and closes after Geronimo exits. Test at low strength before playing.
+
+The pale-blur detector is experimental. No confirmed white-only near miss was found in the review recording. Tracking, live callbacks and motor response need hardware validation.
+
+![Event haptics](docs/images/ui155-10.png)
 
 ## Downloads
 
 | File | What you get |
 | --- | --- |
-| [Standalone ZIP](https://github.com/GeronimoVest/GeronimoVest/releases/download/v1.5.4/GeronimoVest-1.5.4.zip) | Recommended for play. Windows bridge, audio helper, OpenXR layer, guides and optional Lua adapter. |
-| [Complete ZIP](https://github.com/GeronimoVest/GeronimoVest/releases/download/v1.5.4/GeronimoVest-1.5.4-Complete.zip) | Adds source, tests and links to earlier demos. Videos are separate downloads. |
-| [Optional adapter ZIP](https://github.com/GeronimoVest/GeronimoVest/releases/download/v1.5.4/GeronimoVest-UE4SS-1.5.4.zip) | For a compatible UE4SS installation. Follow the [direct game integration guide](docs/Direct-Game-Integration-Guide.md). |
-| [Source ZIP](https://github.com/GeronimoVest/GeronimoVest/releases/download/v1.5.4/GeronimoVest-1.5.4-Source.zip) | For developers. See [build instructions](CONTRIBUTING.md). |
-| [SHA256SUMS.txt](https://github.com/GeronimoVest/GeronimoVest/releases/download/v1.5.4/SHA256SUMS.txt) | Download checksums. See [security and local data](SECURITY.md). |
+| [Standalone ZIP](https://github.com/GeronimoVest/GeronimoVest/releases/download/v1.5.5/GeronimoVest-1.5.5.zip) | Recommended for play. Windows bridge, audio helper, OpenXR layer, guides and optional Lua adapter. |
+| [Complete ZIP](https://github.com/GeronimoVest/GeronimoVest/releases/download/v1.5.5/GeronimoVest-1.5.5-Complete.zip) | Adds source, tests and links to earlier demos. Videos are separate downloads. |
+| [Optional adapter ZIP](https://github.com/GeronimoVest/GeronimoVest/releases/download/v1.5.5/GeronimoVest-UE4SS-1.5.5.zip) | For a compatible UE4SS installation. Follow the [direct game integration guide](docs/Direct-Game-Integration-Guide.md). |
+| [Source ZIP](https://github.com/GeronimoVest/GeronimoVest/releases/download/v1.5.5/GeronimoVest-1.5.5-Source.zip) | For developers. See [build instructions](CONTRIBUTING.md). |
+| [SHA256SUMS.txt](https://github.com/GeronimoVest/GeronimoVest/releases/download/v1.5.5/SHA256SUMS.txt) | Download checksums. See [security and local data](SECURITY.md). |
 
 This unsigned community build requires the Steam game and bHaptics Player separately. The standard bridge runs without UE4SS.
 
@@ -39,7 +44,7 @@ Use **64-bit Windows**, the Steam edition of GERONIMO, a working OpenXR setup an
 
 1. Close GERONIMO and any older bridge. Extract the entire ZIP. Keep `GeronimoVest.exe`, `GeronimoAudio.exe` and the `OpenXR` folder together.
 2. Pair one vest in bHaptics Player. Disable Player Audio-to-Haptics and other rumble translators for comparison. Player intensity also affects the result.
-3. Open `GeronimoVest.exe` as your normal Windows user. Expect a left tap followed by a right tap. A fresh install starts at **25% master**. On first use the bridge imports your active 1.5.3, 1.5.2, 1.5.1 or 1.5.0 configuration if available, otherwise a valid 1.4.0 master level. Old snapshots and other vest slots stay in their previous folders. Check it before testing. Use **Swap sides** if reversed.
+3. Open `GeronimoVest.exe` as your normal Windows user. Expect a left tap followed by a right tap. A fresh install starts at **25% master**. On first use the bridge imports your active 1.5.4, 1.5.3, 1.5.2, 1.5.1 or 1.5.0 configuration if available, otherwise a valid 1.4.0 master level. Old snapshots and other vest slots stay in their previous folders. Check it before testing. Use **Swap sides** if reversed.
 4. Click **Start Geronimo** to launch Steam app 2019620 or launch normally through SteamVR. Keep the bridge open. Three upper-left beats signal OpenXR connection. A longer fourth beat marks VR startup.
 5. Try solo play first. **Test buttons send real pulses.** Pause stops new feedback. Quit the game. The bridge closes automatically and removes the temporary OpenXR registration.
 
@@ -77,9 +82,9 @@ Use the matching Lua adapter only where mods are allowed. Follow [adapter instal
 | Calibration | Set Auto or a hand lock. Adjust Rear strength, initially 45% for Rifle and effectively 30% for Pistol. Front then back separates the front and back pulses on the same side for these two weapons. Allow raw rumble with audio starts off. |
 | Equipment | Compare the Support side test with one-hand fire. Test magazine, slide and bump cues. NVG is session only. |
 
-Support ranges from 0–65%. Other strength sliders range from 0–150% of the normal effect level. Rapid response, decay and threshold range from 50–150%. Back up the entire `%LOCALAPPDATA%\GeronimoVest\1.5.4` folder while the bridge is closed to preserve active settings, other vest slots and named snapshots. Version 1.4.0 settings and profiles remain separate.
+Support ranges from 0–65%. Other strength sliders range from 0–150% of the normal effect level. Rapid response, decay and threshold range from 50–150%. Back up the entire `%LOCALAPPDATA%\GeronimoVest\1.5.5` folder while the bridge is closed to preserve active settings, other vest slots and named snapshots. Version 1.4.0 settings and profiles remain separate.
 
-Open the [offline review](docs/GeronimoVest-1.5.4-Review.html) from the extracted package in a browser for a closer look at this release.
+Open the [offline review](docs/GeronimoVest-1.5.5-Review.html) from the extracted package in a browser for a closer look at this release.
 
 ## Troubleshooting
 

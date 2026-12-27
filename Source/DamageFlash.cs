@@ -18,6 +18,16 @@ public sealed class DamageFlash
 
     // No desktop DC, PrintWindow, inactive window capture, screenshots or files.
     // Read two narrow strips from the foreground game's own client DC.
+    public int PulseLevel {get;private set;}
+    InjuryPulse pulse;PaleBlur blur;
+    public bool NearMiss {get;private set;}
+    long pulseTime;
+    public int PollPulse(int pid,long t){
+        pulseTime=t;PulseLevel=0;NearMiss=false;
+        if(pulse==null)pulse=new InjuryPulse();
+        Sample(pid,false);
+        return PulseLevel;
+    }
     public bool Poll(int gamePid) { return Sample(gamePid,false); }
     public bool PollGreen(int gamePid) { return Sample(gamePid,true); }
     bool Sample(int gamePid,bool green)
@@ -35,6 +45,17 @@ public sealed class DamageFlash
             Rect rect;
             if (!GetClientRect(window,out rect) || rect.right<320 || rect.bottom<180) return Disarm();
             if (!ReadEdges(window,gamePid,rect.right,rect.bottom,green)) return Disarm();
+            if(pulse!=null){
+                if(!initialized){pulse=new InjuryPulse();blur=new PaleBlur();initialized=true;}
+                NearMiss=blur.Push(dots,pulseTime);
+                int left=0,right=0;
+                for(int i=0;i<dots.Length;i++){
+                    int p=dots[i],d=((p>>16)&255)-Math.Max(p&255,(p>>8)&255);
+                    if(i%(2*W)<W)left+=d;else right+=d;
+                }
+                PulseLevel=pulse.Push((int)Math.Round(left/(double)(W*H)),(int)Math.Round(right/(double)(W*H)),pulseTime);
+                return PulseLevel>0;
+            }
             return green ? AnalyzeGreen(dots) : Analyze(dots);
         }
         catch (ArgumentException) { return Disarm(); }

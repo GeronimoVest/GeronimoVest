@@ -1,10 +1,10 @@
-GERONIMO VEST BRIDGE 1.5.4   |   HOW TO LAUNCH
+GERONIMO VEST BRIDGE 1.5.5   |   HOW TO LAUNCH
 
 1. Exit Geronimo and older bridges. Extract the ZIP first. See Installation.txt.
 2. Start bHaptics Player. Pair one TactSuit Pro or X40. Disable Player
    Audio-to-Haptics for comparison. The Player multiplier affects every cue.
 3. Run GeronimoVest.exe. Leave it open. Expect a left shoulder tap then a
-   right tap. Check master strength before testing. Check the imported 1.5.3 settings. Check the saved master
+   right tap. Check master strength before testing. Check the imported 1.5.4 settings. Check the saved master
    level on later launches. Test buttons produce real vest pulses.
 4. Launch Geronimo in SteamVR normally, or click Start Geronimo once.
    OpenXR connection gives three upper-left front/back beats. The longer
@@ -16,7 +16,28 @@ GERONIMO VEST BRIDGE 1.5.4   |   HOW TO LAUNCH
    the countdown. Dismiss any open dialog to finish. You can still use
    Close bridge manually. Start the bridge again for your next session.
 
-V1.5.4 QUICK TEST
+PULSE CHECK  /  FIRST SESSION
+Start at low strength. Player intensity also affects every cue.
+1. Open Pulse & pack. All three switches start on. The test buttons send
+   real pulses without confirming in-game detection.
+2. Injury pulse starts at 55% of master. Repeated red swells on both
+   edges trigger a double beat from upper left chest toward outer ribs.
+   Keep the game mirror visible and in front. A dark or obscured mirror
+   may miss the effect. A steady tint alone should stay quiet.
+3. Near-miss rush starts at 45%. A brief pale blur can play three fading
+   beats. Camera movement may trigger it. A fast flash may be missed.
+   Damage > Bullet whiz still uses the optional game adapter separately.
+4. Backpack starts at 65%. Press grip over the matching shoulder to draw.
+   Release there to stow. Compare both sides with the four test buttons.
+   A tracked reach may trigger feedback without an inventory transfer.
+5. Check triggers and grips in Calibration. Try firing with left primary
+   then right primary. Equipment > Support side adjusts the lighter echo.
+   Use a hand lock if trigger bindings are absent.
+6. In Event haptics use All, Fire, Gear, Body, Impact or Blast. Previous
+   and Next change pages. Sliders share values with the original tabs.
+   Zero mutes a cue. Diagnostics > Save on exit is optional.
+
+GENERAL QUICK TEST
 Start at low master strength. Equipment > Holster thump tests a front
 impact and a softer follow-up. Holster assist starts off. Turn it on with
 game audio to try the estimate without the adapter. Magazine handling
@@ -89,12 +110,12 @@ Delay is elapsed time in the bridge, not physical vest latency. Sent means a
 command was submitted to Player. Filtered gives a reason, including overlap,
 a rapid repeat, a disabled effect or an expired event. A completely missing
 row can mean there was no signal. Check audio, game and adapter status first.
-See docs\GeronimoVest-1.5.4-Review.html for screenshots and test scenes.
+See docs\GeronimoVest-1.5.5-Review.html for screenshots and test scenes.
 
 
 EQUIPMENT CHECK
 Choose your vest profile and check master strength before testing.
-Snap assist and Firm stock default on. Saved 1.5.3 choices carry over.
+Snap assist and Firm stock default on. Saved 1.5.4 choices carry over.
 If clicks cause false taps, disable Snap assist in Interactions. Firm stock
 is in Weapons. At 25% master, 140% incoming hit gain sends up to 35.
 
@@ -123,7 +144,15 @@ retain normal power. A separate kick can overlap weapon handling.
 
 To review after automatic exit, enable Diagnostics > Save on exit before
 playing. Look for blast [guard] in the local file at
-%LOCALAPPDATA%\GeronimoVest\1.5.4\Last-session.txt
+%LOCALAPPDATA%\GeronimoVest\1.5.5\Last-session.txt
 Only events logged while enabled are collected. Leave it on until exit.
 Copy the file before the next saved session. Up to 5,000 entries are
 retained. Export log still saves a shorter snapshot on demand.
+
+
+Heartbeat and Near miss sample two narrow strips of the foreground
+Geronimo mirror about eight times per second when enabled. Both operate
+independently of Flash assist, game audio and the optional adapter.
+No images are saved. The OpenXR layer briefly caches the head and hand
+poses requested by Geronimo. Only side and gesture labels go to the
+bridge. Backpack disables feedback but retains local pose comparison.

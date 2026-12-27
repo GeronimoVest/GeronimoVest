@@ -10,7 +10,7 @@ partial class Bridge {
         lock(journal)rows=sessionLog.ToArray();
         if(rows.Length==0)return;
         WriteConfig(Path.Combine(configDir,"Last-session.txt"),
-            "GeronimoVest 1.5.4 | "+DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss zzz")+Environment.NewLine+
+            "GeronimoVest 1.5.5 | "+DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss zzz")+Environment.NewLine+
             "Last "+rows.Length+" events | "+ShotStats()+Environment.NewLine+
             "Local time | Source | Event and side | Result and bridge delay"+Environment.NewLine+
             string.Join(Environment.NewLine,rows)+Environment.NewLine);
@@ -59,7 +59,22 @@ partial class Bridge {
         bool l=side=="U"?stockLeft:side.EndsWith("L");
         int c=(l^flip)?0:2;
         int[] a=new int[40];
-        if(n=="shot"){
+        if(n=="injury"||n=="rush"){
+            if(n=="rush"){p=p*(100-15*(s/6))/100;s%=6;}
+            // Anatomical left, independent of weapon-hand overrides.
+            int q=Math.Min(60,(p*e.power+50)/100);
+            if(s==0){a[1]=q;a[5]=q*3/4;a[0]=q/2;}
+            if(s==1){a[0]=q*4/5;a[4]=q*3/4;a[5]=q/3;}
+            if(s==3){a[1]=q*2/3;a[5]=q/2;a[0]=q/2;}
+            if(s==4){a[4]=q/2;a[8]=q/3;a[0]=q/4;}
+        }else if(n=="draw"||n=="stow"){
+            int row=n=="draw"?3-s:s;
+            int edge=(l^flip)?0:3;
+            int j=20+4*row+edge;
+            int q=p*(n=="draw"?65+s*10:100-s*13)/100;
+            a[j]=q;a[j^1]=q*2/3;
+            if(row==0)a[edge]=q/3;
+        }else if(n=="shot"){
             int rear=Gain("rear")*(e.key=="pistol"?2:3)/3;
             if(e.key=="suppressed")rear=0;
             int edge=(l^flip)?0:3,inner=(l^flip)?1:2;
@@ -141,12 +156,16 @@ partial class Bridge {
         switch(name){
             case "shot":return weapon=="auto"?"rifle":weapon;
             case "hold":case "release":case "drag":case "struggle": return "grab";
+            case "draw":case "stow":return "pack";
             case "pickup":return "pickup";
             default:return name;
         }
     }
     static int Stages(Effect e){
         switch(e.name){
+            case "rush":return 17;
+            case "injury":return 5;
+            case "draw":case "stow":return 4;
             case "near":case "blast":return dynamicBlast?6:5;
             case "bang":case "flashbang":return 2;
             case "struggle":return 3;
@@ -157,6 +176,8 @@ partial class Bridge {
         }
     }
     static int Duration(Effect e){
+        if(e.name=="injury"||e.name=="rush"){int s=e.stage%6;return s==0?65:s==1?55:s==2?65:s==3?55:s==4?80:e.stage==5?155:265;}
+        if(e.name=="draw"||e.name=="stow")return 56;
         switch(e.name){
             case "blast":case "near":
                 if(!dynamicBlast)return (e.stage==4?100:60)*Gain("decay")/100;
@@ -178,6 +199,23 @@ partial class Bridge {
             case "hold":case "aim":return 48;
             case "grab":return 35;
             default:return 70;
+        }
+    }
+    static void TestWear(){
+        foreach(var hand in new[]{"L","R"})foreach(var action in new[]{"draw","stow"}){
+            var e=new Effect{name=action,key=Key(action),side=hand};
+            Check(e.key=="pack"&&Stages(e)==4);
+            for(;e.stage<4;e.stage++){
+                var a=Shape(e);int row=action=="draw"?3-e.stage:e.stage;
+                Check(a[20+4*row+(hand=="L"?0:3)]>0&&a.Skip(20).Count(v=>v>0)==2);
+            }
+        }
+        var beat=new Effect{name="injury",key="injury",side="L"};
+        Check(Stages(beat)==5&&Shape(beat)[1]>Shape(beat)[0]);
+        for(;beat.stage<5;beat.stage++){
+            var a=Shape(beat);
+            Check(a.Skip(20).Sum()==0&&a.Where((v,i)=>i%4>=2).Sum()==0);
+            Check((a.Sum()==0)==(beat.stage==2));
         }
     }
     static void TestResponses(){

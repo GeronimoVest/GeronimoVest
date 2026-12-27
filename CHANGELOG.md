@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.5.5 · Pulse Check
+
+- **Left-primary recoil.** With both grips steady, a late audio shot follows the last unambiguous trigger release for up to 230 ms. The primary shoulder keeps the full pattern and the support shoulder has a smaller footprint. Manual hand locks still take priority.
+- **Backpack.** Grip above or behind the same shoulder for a rising four-step rumble. Release there for a descending rumble. This estimates motion without identifying the item.
+- **Injury pulse.** Repeated red swells trigger an accelerating double beat from the upper-left chest toward the outside of the ribs. The independent near-miss control adds three fading beats for a brief pale blur.
+- **Event haptics.** Filter 25 controls by category, tune the yellow sliders and test effects. Use Pulse & pack for separate left/right previews. All nine earlier pages remain.
+- **Upgrade.** The bridge imports the active 1.5.4 profile. It still waits for the game and closes after Geronimo exits. Test at low strength before playing.
+
 ## 1.5.4 · Close Quarters
 
 - **Burst guard** starts on in Interactions. With Dynamic blasts enabled, lower-power full blasts detected from audio use 45% of their usual power after rapid fire or a door kick. An actual explosion in this window may also feel softer. Switch the guard off to compare.

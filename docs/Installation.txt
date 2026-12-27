@@ -1,8 +1,8 @@
-GERONIMO   /   VEST BRIDGE                              1.5.4
+GERONIMO   /   VEST BRIDGE                              1.5.5
 INSTALLATION                                          PC VR
 ===========================================================
 
-1. Close the previous bridge and exit Geronimo. Keep v1.5.3 in
+1. Close the previous bridge and exit Geronimo. Keep v1.5.4 in
    its own folder if you want to go back. If you used its optional
    Steam launch command, remove only that wrapper and restore your
    previous Geronimo launch options. No Steam command is needed now.
@@ -28,7 +28,7 @@ INSTALLATION                                          PC VR
    20348 or later, including Windows 11.
 
 4. Open bHaptics Player and pair one vest. Start at low strength.
-   First launch imports the active 1.5.3 settings, then tries 1.5.2, 1.5.1 or 1.5.0.
+   First launch imports the active 1.5.4 settings, then tries 1.5.3, 1.5.2, 1.5.1 or 1.5.0.
    Other slots and snapshots remain in the old folder. Without that
    configuration, expect 25% or a valid v1.4.0 master level. Player's own intensity also applies.
    The same legacy 40-position commands serve X40 and Pro. Player
@@ -45,7 +45,7 @@ installation. It is not installed by double-clicking the bridge.
 The standard bridge needs no game mod runtime. Try it first.
 
 See adapter\README.md before installing. The included archive
-adapter\GeronimoVest-UE4SS-1.5.4.zip contains only the Lua mod
+adapter\GeronimoVest-UE4SS-1.5.5.zip contains only the Lua mod
 folder for import into an existing compatible manager. The same
 folder is included unpacked for manual installation. Use only one
 method. A UE4SS runtime is not bundled. Use mods only where allowed.
@@ -64,7 +64,7 @@ System changes
 This unsigned community build adds a temporary 64-bit OpenXR layer
 entry for your Windows user. Other OpenXR apps can load this layer
 while the bridge is open. It passes their calls through and only
-forwards controller haptics, trigger and squeeze transitions from Geronimo-Win64-Shipping.exe. Local UDP port
+forwards shoulder events, controller haptics, trigger and squeeze transitions from Geronimo-Win64-Shipping.exe. Local UDP port
 49330 carries game events. Player connects on 127.0.0.1 port 15881.
 Other local programs can send packets to that UDP port.
 
@@ -72,7 +72,7 @@ No game files, Steam settings or runtime defaults are edited.
 After detecting the game, the bridge closes automatically when it exits.
 Closing the bridge normally removes its own registry value. Exit
 the game first. Remove the optional Lua mod separately if installed. Delete the extracted folder to uninstall.
-Saved settings remain in %LOCALAPPDATA%\GeronimoVest\1.5.4 unless removed separately.
+Saved settings remain in %LOCALAPPDATA%\GeronimoVest\1.5.5 unless removed separately.
 
 Recovery after forced termination
 ----------------------------------
@@ -116,7 +116,35 @@ retain normal power. A separate kick can overlap weapon handling.
 
 To review after automatic exit, enable Diagnostics > Save on exit before
 playing. Look for blast [guard] in the local file at
-%LOCALAPPDATA%\GeronimoVest\1.5.4\Last-session.txt
+%LOCALAPPDATA%\GeronimoVest\1.5.5\Last-session.txt
 Only events logged while enabled are collected. Leave it on until exit.
 Copy the file before the next saved session. Up to 5,000 entries are
 retained. Export log still saves a shorter snapshot on demand.
+
+PULSE CHECK  /  FIRST SESSION
+Start at low strength. Player intensity also affects every cue.
+1. Open Pulse & pack. All three switches start on. The test buttons send
+   real pulses without confirming in-game detection.
+2. Injury pulse starts at 55% of master. Repeated red swells on both
+   edges trigger a double beat from upper left chest toward outer ribs.
+   Keep the game mirror visible and in front. A dark or obscured mirror
+   may miss the effect. A steady tint alone should stay quiet.
+3. Near-miss rush starts at 45%. A brief pale blur can play three fading
+   beats. Camera movement may trigger it. A fast flash may be missed.
+   Damage > Bullet whiz still uses the optional game adapter separately.
+4. Backpack starts at 65%. Press grip over the matching shoulder to draw.
+   Release there to stow. Compare both sides with the four test buttons.
+   A tracked reach may trigger feedback without an inventory transfer.
+5. Check triggers and grips in Calibration. Try firing with left primary
+   then right primary. Equipment > Support side adjusts the lighter echo.
+   Use a hand lock if trigger bindings are absent.
+6. In Event haptics use All, Fire, Gear, Body, Impact or Blast. Previous
+   and Next change pages. Sliders share values with the original tabs.
+   Zero mutes a cue. Diagnostics > Save on exit is optional.
+
+Heartbeat and Near miss sample two narrow strips of the foreground
+Geronimo mirror about eight times per second when enabled. Both operate
+independently of Flash assist, game audio and the optional adapter.
+No images are saved. The OpenXR layer briefly caches the head and hand
+poses requested by Geronimo. Only side and gesture labels go to the
+bridge. Backpack disables feedback but retains local pose comparison.

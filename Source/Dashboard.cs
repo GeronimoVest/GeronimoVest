@@ -6,7 +6,7 @@ using System.Threading;
 using System.Collections.Generic;
 partial class Bridge {
     sealed class Dashboard : Form {
-        static readonly Color ink=Color.FromArgb(15,23,31),card=Color.FromArgb(25,37,49),soft=Color.FromArgb(41,57,72),accent=Color.FromArgb(107,231,193),muted=Color.FromArgb(180,198,211),amber=Color.FromArgb(255,199,128);
+        static readonly Color ink=Color.FromArgb(13,13,13),card=Color.FromArgb(30,30,30),soft=Color.FromArgb(55,55,55),accent=Color.FromArgb(255,215,0),muted=Color.FromArgb(189,189,189),amber=Color.FromArgb(255,221,85);
         readonly System.Windows.Forms.Timer timer=new System.Windows.Forms.Timer();
         readonly List<Panel> pages=new List<Panel>();
         readonly List<Button> nav=new List<Button>(),previews=new List<Button>();
@@ -14,7 +14,7 @@ partial class Bridge {
         readonly bool testing;
         Label status,percent,stats,state,help,audioInfo,directInfo,profileNote,saveState;
         Label handReadout,exportNote,latency;
-        Button holsterMode,face,faceTest;Label headInfo;
+        Button rushMode,heartMode,packMode,holsterMode,face,faceTest;Label headInfo;
         Button guardMode,reviewMode,snapMode,firmMode,dynamicMode,strictMode,rawMode;
         readonly List<Button> hands=new List<Button>(),slots=new List<Button>();
         readonly string[] handKeys={"auto","L","R"};
@@ -39,10 +39,10 @@ partial class Bridge {
         }
         Panel Page(string title,string desc){
             int i=pages.Count;
-            var b=Btn(this,"   "+title,18,101+i*40,169,()=>Switch(i),false,36);
+            var b=Btn(this,"   "+title,18,100+i*33,169,()=>Switch(i),false,31);
             b.TextAlign=ContentAlignment.MiddleLeft;b.Font=Face(15,true);nav.Add(b);
             var p=Box(this,205,99,711,441,card);pages.Add(p);
-            Line(p,title,22,13,420,33,22,Color.White,true);
+            Line(p,title,22,13,title=="Pulse && pack"?236:420,33,22,Color.White,true);
             Line(p,desc,23,47,667,25,14,muted);
             return p;
         }
@@ -54,11 +54,14 @@ partial class Bridge {
             if(index==6)RefreshProfiles();
         }
         sealed class Meter:Control {
-            readonly string key;
+            string key;
             readonly Label label;
             public Meter(string id,Label value){
                 key=id;label=value;DoubleBuffered=true;TabStop=true;Cursor=Cursors.Hand;
                 AccessibleName=id+(id=="retrigger"?" milliseconds":" percentage");AccessibleRole=AccessibleRole.Slider;
+            }
+            public void BindEvent(string id){
+                key=id;label.Text="";AccessibleName=id+" percentage";Sync();
             }
             public void Sync(){
                 if(key=="retrigger")Enabled=dynamicBlast;
@@ -114,22 +117,73 @@ partial class Bridge {
                 b.BackColor=selected?accent:soft;b.ForeColor=selected?ink:Color.White;
             }
         }
+        readonly List<Panel> eventBoxes=new List<Panel>();
+        readonly Dictionary<Panel,string> eventKeys=new Dictionary<Panel,string>();
+        readonly List<Button> filters=new List<Button>();
+        readonly List<Label> eventNames=new List<Label>();
+        readonly List<Meter> eventLevels=new List<Meter>();
+        static readonly string[] eventsList={
+          "Fire|Rifle|rifle","Fire|Pistol|pistol","Gear|Backpack|pack",
+          "Body|Heartbeat|injury","Gear|Holster|holster","Impact|Door kick|kick",
+          "Body|Incoming hit|hit","Blast|Explosion|blast","Fire|Stock|stock",
+          "Fire|SMG|smg","Fire|Shotgun|shotgun","Fire|Precision|precision",
+          "Fire|Suppressed|suppressed","Fire|Support|support","Gear|Reload|reload",
+          "Gear|Slide|slide","Gear|Optic|optic","Gear|Pickup|pickup",
+          "Impact|Bump|bump","Impact|Grab|grab","Body|Bullet whiz|whiz","Body|Pulse rush|rush",
+          "Blast|Nearby|near","Blast|Bang|bang","Blast|Flashbang|flashbang"
+        };
+        Label pageInfo;Button backPage,nextPage;
+        string filterName="All";int batch;
+        void ShowEvents(string filter,int page){
+            var entries=Array.FindAll(eventsList,v=>filter=="All"||v.StartsWith(filter+"|"));
+            filterName=filter;batch=Math.Max(0,Math.Min(page,(entries.Length-1)/9));
+            pageInfo.Text=entries.Length+" events    /    "+(batch+1)+" of "+((entries.Length+8)/9);
+            backPage.Enabled=batch>0;nextPage.Enabled=(batch+1)*9<entries.Length;
+            foreach(var b in filters){b.BackColor=b.Text==filter?accent:soft;b.ForeColor=b.Text==filter?ink:Color.White;}
+            eventKeys.Clear();
+            for(int i=0;i<9;i++){
+                var box=eventBoxes[i];int index=batch*9+i;
+                box.Visible=index<entries.Length;if(index>=entries.Length)continue;
+                string[] row=entries[index].Split('|');
+                eventKeys[box]=row[2];eventNames[i].Text=row[1];eventLevels[i].BindEvent(row[2]);
+            }
+        }
+        void EventBoard(){
+            var p=Page("Event haptics","Drag a level to tune that event. Test sends a real vest pulse. Zero mutes the effect.");
+            foreach(string group in new[]{"All","Fire","Gear","Body","Impact","Blast"}){
+                string key=group;filters.Add(Btn(p,group,22+filters.Count*112,76,104,()=>ShowEvents(key,0),false,30));
+            }
+            for(int i=0;i<9;i++){
+                var box=Box(p,22+i%3*225,115+i/3*91,216,83,ink);eventBoxes.Add(box);
+                eventNames.Add(Line(box,"",11,4,137,34,16,Color.White,true));
+                previews.Add(Btn(box,"Test",147,8,59,()=>{string key;
+                    if(!testing&&detected&&!paused&&eventKeys.TryGetValue(box,out key))Preview(key=="pack"?"stow":key);
+                },false,27));
+                var label=Line(box,"",159,42,55,31,14,accent,true);
+                var meter=new Meter("rifle",label){Bounds=new Rectangle(4,39,151,37)};
+                box.Controls.Add(meter);meters.Add(meter);eventLevels.Add(meter);
+            }
+            pageInfo=Line(p,"",25,389,300,40,14,muted,true);
+            backPage=Btn(p,"Previous",450,393,112,()=>ShowEvents(filterName,batch-1),false,32);
+            nextPage=Btn(p,"Next",574,393,114,()=>ShowEvents(filterName,batch+1),false,32);
+            ShowEvents("All",0);
+        }
         void ExportJournal(){
             if(testing)return;
             try{
-                using(var dialog=new SaveFileDialog{Title="Export recent events",Filter="Text log (*.txt)|*.txt",FileName="GeronimoVest-1.5.4-"+DateTime.Now.ToString("yyyyMMdd-HHmmss")+".txt",RestoreDirectory=true}){
+                using(var dialog=new SaveFileDialog{Title="Export recent events",Filter="Text log (*.txt)|*.txt",FileName="GeronimoVest-1.5.5-"+DateTime.Now.ToString("yyyyMMdd-HHmmss")+".txt",RestoreDirectory=true}){
                     if(dialog.ShowDialog(this)!=DialogResult.OK)return;
                     string[] rows=History();
                     if(rows.Length==0){exportNote.Text="No events yet.";return;}
                     Array.Reverse(rows);
-                    WriteConfig(dialog.FileName,"GeronimoVest 1.5.4   "+DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss zzz")+Environment.NewLine
+                    WriteConfig(dialog.FileName,"GeronimoVest 1.5.5   "+DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss zzz")+Environment.NewLine
                         +"Local time | Source | Event | Result and bridge delay"+Environment.NewLine+String.Join(Environment.NewLine,rows)+Environment.NewLine);
                     exportNote.Text="Exported "+rows.Length+" recent events.";
                 }
             }catch(Exception ex){exportNote.Text=ex.Message;}
         }
         ComboBox Combo(Control p,int x,int y,int w,bool editable){
-            var cb=new ComboBox{Bounds=new Rectangle(x,y,w,36),Font=Face(17),DropDownStyle=editable?ComboBoxStyle.DropDown:ComboBoxStyle.DropDownList,FlatStyle=FlatStyle.Flat,BackColor=Color.FromArgb(226,236,240),ForeColor=ink,MaxLength=40};
+            var cb=new ComboBox{Bounds=new Rectangle(x,y,w,36),Font=Face(17),DropDownStyle=editable?ComboBoxStyle.DropDown:ComboBoxStyle.DropDownList,FlatStyle=FlatStyle.Flat,BackColor=soft,ForeColor=Color.White,MaxLength=40};
             p.Controls.Add(cb);return cb;
         }
         void Launch(){
@@ -143,11 +197,11 @@ partial class Bridge {
             testing=test||mock;
             if(!testing)LoadStartupSettings();
             saved=CurrentConfig();
-            Text="Geronimo  /  Vest Bridge  1.5.4";BackColor=ink;ForeColor=Color.White;DoubleBuffered=true;
+            Text="Geronimo  /  Vest Bridge  1.5.5";BackColor=ink;ForeColor=Color.White;DoubleBuffered=true;
             AutoScaleMode=AutoScaleMode.None;ClientSize=new Size(938,654);
             FormBorderStyle=FormBorderStyle.FixedSingle;MaximizeBox=false;StartPosition=FormStartPosition.CenterScreen;
             Line(this,"GERONIMO",24,16,177,36,26,Color.White,true);
-            Line(this,"VEST BRIDGE   /   1.5.4",26,50,174,22,12,accent,true);
+            Line(this,"VEST BRIDGE   /   1.5.5",26,50,174,22,12,accent,true);
             status=Line(this,"",226,17,291,30,18,Color.White,true);
             saveState=Line(this,"",227,49,297,22,13,muted);
             Line(this,"MASTER",538,28,70,32,12,muted,true);
@@ -234,7 +288,7 @@ partial class Bridge {
             Box(p,23,291,665,1,soft);
             Btn(p,"Reset to defaults",23,323,209,()=>Profile(3));
             Line(p,"Restore 25% master strength and original controls. Named snapshots remain available.",255,307,431,69,15,muted);
-            Line(p,testing?@"%LOCALAPPDATA%\GeronimoVest\1.5.4":configDir,23,389,664,34,13,muted);
+            Line(p,testing?@"%LOCALAPPDATA%\GeronimoVest\1.5.5":configDir,23,389,664,34,13,muted);
             p=Page("Calibration","Choose the firing hand or use automatic detection. Tests bypass the hand lock.");
             for(int i=0;i<3;i++){
                 string key=handKeys[i];
@@ -261,6 +315,24 @@ partial class Bridge {
             headInfo=Line(p,"",245,298,225,37,14,accent,true);
             faceTest=Btn(p,"Test face tap",479,297,209,()=>{if(!testing&&faceOn&&headPresent)Preview("nvg");});
             Line(p,"Enable per session. A green transition in the foreground game mirror estimates goggles down. Other green scenes can trigger a brief facial pulse.",23,347,664,72,15,muted);
+            p=Page("Pulse && pack","Red pulses sustain a heartbeat. A brief white blur gives three fast beats.");
+            heartMode=Btn(p,"",458,13,230,()=>injuryOn=!injuryOn,false,33);heartMode.BringToFront();
+            Row(p,79,"Injury pulse","injury","injury");
+            Row(p,120,"Near-miss rush","rush","rush");
+            rushMode=Btn(p,"",268,13,180,()=>rushOn=!rushOn,false,33);rushMode.BringToFront();
+            Box(p,23,182,664,1,soft);
+            Line(p,"Over the shoulder",23,195,370,32,19,Color.White,true);
+            packMode=Btn(p,"",458,194,230,()=>packOn=!packOn,false,33);
+            Row(p,239,"Backpack","pack",null);
+            int pad=0;
+            foreach(string action in new[]{"draw","stow"})foreach(string h in new[]{"L","R"}){
+                string key=action,hand=h;
+                previews.Add(Btn(p,(key=="draw"?"Draw ":"Stow ")+(h=="L"?"left":"right"),23+pad++*169,286,157,()=>{
+                    if(!testing&&detected&&!paused)QueueCue(key,hand,"Preview");
+                }));
+            }
+            Line(p,"Grip over the same shoulder to draw. Release there to stow. This checks movement, not inventory. Incompatible tracking can miss gestures.",23,340,660,75,15,muted);
+            EventBoard();
             Line(this,"Tests send real pulses",26,465,172,24,13,amber,true);
             Line(this,"100% = normal\n150% = 1.5× normal",26,493,170,47,14,muted);
             stats=Line(this,"",24,548,887,36,14,muted);
@@ -334,6 +406,7 @@ partial class Bridge {
             face.Text=faceOn?"NVG face tap: On":"NVG face tap: Off";
             headInfo.Text=headPresent?"Head detected":"Head not detected";
             faceTest.Enabled=faceOn&&headPresent&&detected&&!paused;
+            rushMode.Text=rushOn?"Near miss: On":"Near miss: Off";heartMode.Text=injuryOn?"Heartbeat: On":"Heartbeat: Off";packMode.Text=packOn?"Backpack: On":"Backpack: Off";
             reviewMode.Text=saveReview?"Save on exit: On":"Save on exit: Off";
             guardMode.Text=burstGuard?"Burst guard: On":"Burst guard: Off";
             holsterMode.Text=holsterAssist?"Holster assist: On":"Holster assist: Off";
@@ -344,7 +417,7 @@ partial class Bridge {
             sounds.Text=enabled?"Turn audio cues off":"Turn audio cues on";side.Text="Stock side: "+(stockLeft?"Left":"Right");
             stats.Text=String.Format("Rumble  {0}      Pulses sent  {1}      Last  /  {2}",Interlocked.Read(ref events),Interlocked.Read(ref sends),activity);
             foreach(var m in meters)m.Sync();
-            foreach(var b in previews){b.Enabled=detected&&!paused;b.BackColor=b.Enabled?soft:muted;}
+            foreach(var b in previews){b.Enabled=detected&&!paused;b.BackColor=b.Enabled?soft:Color.FromArgb(193,193,193);}
             if(selected==5){
                 var rows=History()??new string[0];string top=rows.Length>0?rows[0]:"Waiting for the first event";
                 if(lastHistory!=top){lastHistory=top;history.BeginUpdate();history.Items.Clear();if(rows.Length>0)history.Items.AddRange(rows);else history.Items.Add(top);history.EndUpdate();}
@@ -363,6 +436,7 @@ partial class Bridge {
         }
         void CaptureChildren(Control root,Bitmap img,Point offset,int active){
             foreach(Control child in root.Controls){
+                if(child is Panel && eventBoxes.Contains((Panel)child) && !eventKeys.ContainsKey((Panel)child))continue;
                 if(child is Panel && pages.Contains((Panel)child) && child!=pages[active])continue;
                 var bounds=child.Bounds;bounds.Offset(offset);child.CreateControl();child.DrawToBitmap(img,bounds);
                 if(child is Panel)CaptureChildren(child,img,bounds.Location,active);
@@ -379,9 +453,11 @@ partial class Bridge {
             Check(!stockAssist&&!firmStock&&handMode=="L"&&strictShots&&rawHandling&&!dynamicBlast);
             SetGain("retrigger",5);SetGain("rear",85);
             Check(Gain("retrigger")==50);
-            burstGuard=false;saveReview=true;var state1=CaptureSettings();ApplySettings(null);Check(burstGuard&&!saveReview);Check(stockAssist&&firmStock&&Gain("shotgun")==100 && weapon=="auto");
+            rushOn=injuryOn=packOn=false;burstGuard=false;saveReview=true;foreach(var group in filters){ShowEvents(group.Text,0);Check(eventKeys.Count>0);}
+            ShowEvents("All",2);Check(eventKeys.Count==7);ShowEvents("All",0);Check(eventKeys.Count==9);
+            var state1=CaptureSettings();ApplySettings(null);Check(burstGuard&&!saveReview&&injuryOn&&packOn&&rushOn);Check(stockAssist&&firmStock&&Gain("shotgun")==100 && weapon=="auto");
             Check(handMode=="auto"&&!strictShots&&!rawHandling&&dynamicBlast&&Gain("rear")==45&&Gain("retrigger")==100);
-            ApplySettings(state1);Check(!burstGuard&&saveReview&&CaptureSettings()==state1&&weapon=="shotgun"&&Gain("shotgun")==145);
+            ApplySettings(state1);Check(!rushOn&&!injuryOn&&!packOn&&!burstGuard&&saveReview&&CaptureSettings()==state1&&weapon=="shotgun"&&Gain("shotgun")==145);
             try{ApplySettings(state1.Replace("strength=25","strength=900"));Check(false);}catch(InvalidDataException){}
             try{ApplySettings(state1.Replace("handMode=L","handMode=X"));Check(false);}catch(InvalidDataException){}
             Check(CaptureSettings()==state1);

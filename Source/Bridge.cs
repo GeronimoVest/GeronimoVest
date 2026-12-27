@@ -66,7 +66,7 @@ partial class Bridge {
         Check(!watch.Scan(true)); // A replacement process cancels pending exit.
         Check(!watch.Scan(false) && !watch.Scan(false) && watch.Scan(false));
         Console.WriteLine("PASS  Initial wait, short process gaps, automatic close after exit");
-        Check(DamageFlash.GreenSelfTest());TestHands();CheckPatterns();TestBurstGuard();TestResponses();strength=45;
+        PaleBlur.Test();InjuryPulse.Test();TestWear();Check(DamageFlash.GreenSelfTest());TestHands();CheckPatterns();TestBurstGuard();TestResponses();strength=45;
         Check(Parse("GRV1 L 1 0 150",0)); int[] v=Frame(1);
         Check(v.Length==40 && v[0]==45 && v[20]>0 && v[3]==0);
         Check(Parse("GRV1 R 0.25 45 0",10)); Check(Frame(11)[3]==22 && Frame(11)[0]==45);
@@ -101,6 +101,7 @@ partial class Bridge {
                 using(var registration=mock?null:new Registration(manifest)){
                     if(!mock)LoadStartupSettings();Thread worker=new Thread(()=>Run(udp));
                     worker.IsBackground=true;worker.Start();
+                    if(!mock)new Thread(ObserveInjury){IsBackground=true}.Start();
                     if(!mock)new Thread(ObserveFlash){IsBackground=true}.Start();
                     try{
                         if(mock){while(!stop && Now<12000)Thread.Sleep(20);}
@@ -119,6 +120,12 @@ partial class Bridge {
     static void Input(string s) {
         if(mock && s.StartsWith("TEST ")){
             if(s=="TEST strict"){strictShots=true;sound="Connected";return;}if(s=="TEST grip"){gripAssist=true;return;}if(s.StartsWith("TEST direct ")){ReceiveDirect(s.Substring(12),"L");return;}if(s=="TEST full"){light=false;return;}if(s!="TEST shot"||AcceptAudioShot())QueueCue(s.Substring(5),"U","Audio");return;
+        }
+        if(s.StartsWith("GRV1 PACK ")){
+            var fields=s.Split(' ');
+            if(packOn&&ready&&live&&fields.Length==4&&(fields[2]=="L"||fields[2]=="R")&&(fields[3]=="DRAW"||fields[3]=="STOW"))
+                QueueCue(fields[3]=="DRAW"?"draw":"stow",fields[2],"Shoulder");
+            return;
         }
         if(ReadHand(s)||Grip(s))return; if(s=="GRV1 READY"){
             if(!ready && Now-lastEnd>5000){beats=0;beatAt=0;}

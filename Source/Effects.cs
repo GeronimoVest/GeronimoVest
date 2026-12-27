@@ -50,6 +50,18 @@ partial class Bridge {
             Thread.Sleep(flashOn||faceOn?50:180);
         }
     }
+    static void ObserveInjury(){
+        DamageFlash injury=null;
+        while(!stop){
+            if((injuryOn||rushOn)&&game&&targetPid>0&&detected&&!paused){
+                if(injury==null)injury=new DamageFlash();
+                int power=injury.PollPulse(targetPid,Now);
+                if(power>0&&injuryOn&&game&&!paused)QueueCue("injury","L","Mirror",power);
+                else if(injury.NearMiss&&rushOn&&game&&!paused)QueueCue("rush","L","Mirror");
+            }else injury=null;
+            Thread.Sleep(125);
+        }
+    }
     static bool Coincides(long t,long red,long shot){
         return t-red<310 && t-shot<310 && Math.Abs(red-shot)<=285;
     }
@@ -74,6 +86,8 @@ partial class Bridge {
     static readonly List<Effect> activeEffects=new List<Effect>();
     static bool Boom(string n){return n=="blast"||n=="near"||n=="bang"||n=="flashbang";}
     static string Lane(Effect e){
+        if(e.name=="injury"||e.name=="rush")return "injury";
+        if(e.name=="draw"||e.name=="stow")return "pack"+e.side;
         return Boom(e.name)?"blast":e.name=="shot"?"shot"+e.side:e.name=="hit"?"hit":e.name=="whiz"?"whiz":e.name=="kick"?"kick":"contact";
     }
     static int Priority(string name){
@@ -160,20 +174,23 @@ partial class Bridge {
     static string FilterEffect(Effect e,long t){
         long prev;
         if(t-e.time>190)return "expired";
+        if(e.origin=="Mirror"&&e.name=="injury"&&!injuryOn)return "pulse off";
+        if(e.origin=="Shoulder"&&!packOn)return "pack off";
         if(e.origin=="Audio"&&!enabled)return "audio off";
         if(e.origin=="Estimate"&&(!flashOn||!enabled))return "assist off";
         if(e.origin=="Grip estimate"&&!gripAssist)return "grip off";
         if(Gain(e.key)==0)return "level zero";
         if(e.origin=="Preview")return null;
+        if(e.name=="rush"&&(!rushOn||(recent.TryGetValue("injury",out prev)&&e.time-prev<1000)))return "injury priority";
         bool shot=e.name=="shot";
         int hold=Boom(e.name)?(dynamicBlast?(12*Gain("retrigger")/100)*10:960):
-            e.name=="holster"?400:e.name=="reload"?300:e.name=="bump"?220:e.name=="slide"?180:e.name=="optic"?130:e.name=="stock"?350:e.name=="kick"?175:e.name=="hit"?135:shot?50*100/Gain("rapid"):75;
+            e.name=="rush"?2500:e.name=="injury"?420:e.key=="pack"?330:e.name=="holster"?400:e.name=="reload"?300:e.name=="bump"?220:e.name=="slide"?180:e.name=="optic"?130:e.name=="stock"?350:e.name=="kick"?175:e.name=="hit"?135:shot?50*100/Gain("rapid"):75;
         if(shot && e.origin=="Audio" && ActiveHand(t)=="U" && recent.TryGetValue("lastGameShot",out prev) && e.time-prev<115)return "paired game shot";
         if(shot && e.origin=="Audio" && queued.Exists(q=>q.origin=="Game" && q.name=="shot" &&
             (q.side==e.side||ActiveHand(t)=="U") && Math.Abs(q.time-e.time)<55))return "direct shot";
         if(shot && recent.TryGetValue(Lane(e)+(e.origin=="Audio"?"Game":"Audio"),out prev)
             && e.time-prev<(e.origin=="Audio"?115:55))return "paired shot";
-        if(recent.TryGetValue(shot||Boom(e.name)?Lane(e):e.name,out prev)&&e.time-prev<hold&&!(e.origin=="Game"&&Boom(e.name)&&activeEffects.Exists(q=>q.guarded)))return "repeat";
+        if(recent.TryGetValue(shot||Boom(e.name)||e.key=="pack"?Lane(e):e.name,out prev)&&e.time-prev<hold&&!(e.origin=="Game"&&Boom(e.name)&&activeEffects.Exists(q=>q.guarded)))return "repeat";
         if((e.name=="stock"||e.name=="optic")&&recent.TryGetValue(e.name=="stock"?"optic":"stock",out prev)&&e.time-prev<140)return "handling overlap";
         if(e.origin=="Audio"&&(e.name=="stock"||e.name=="optic")&&recent.TryGetValue("gear",out prev)&&e.time-prev<150)return "gear overlap";
         if(e.origin=="Estimate"&&recent.TryGetValue("hit",out prev)&&e.time-prev<480)return "hit priority";
@@ -211,7 +228,7 @@ partial class Bridge {
                 e.echo=echoOn&&Gain("echo")>0;
                 e.travel=through;
                 if(e.origin!="Preview"){
-                    recent[e.name=="shot"||Boom(e.name)?lane:e.name]=e.time;
+                    recent[e.name=="shot"||Boom(e.name)||e.key=="pack"?lane:e.name]=e.time;
                     if(e.name=="shot"){
                         long last;
                         if(recent.TryGetValue("lastFire",out last))recent["priorFire"]=last;

@@ -25,7 +25,11 @@ server.on('upgrade',(req,socket)=>{
    for(let i=0;i<60;i++)setTimeout(()=>{stamps.push(performance.now());udp.send(Buffer.from("TEST direct rifle"),49331,"127.0.0.1")},3250+100*i);
  }
  const test=(n,s)=>setTimeout(()=>udp.send(Buffer.from(s),49331,'127.0.0.1'),n);
- if(process.env.HAND155){
+ if(process.env.RUSH155){
+   test(3300,'TEST rush');test(3520,'TEST rush');
+ }else if(process.env.PACK155){
+   for(const [n,x] of [[3280,'GRV1 PACK L DRAW'],[3650,'GRV1 PACK R STOW'],[4020,'TEST injury'],[4500,'GRV1 PACK U DRAW'],[4740,'GRV1 PACK R DRAW'],[5200,'GRV1 PACK L STOW']])test(n,x);
+ }else if(process.env.HAND155){
    for(const [n,s] of [[3270,"GRV1 GRIP L DOWN"],[3290,"GRV1 GRIP R DOWN"],
     [3310,"GRV1 TRIGGER L DOWN"],[3420,"GRV1 TRIGGER L UP"],[3590,"TEST shot"],
     [3720,"GRV1 TRIGGER R DOWN"],[3840,"GRV1 TRIGGER R UP"],[3990,"TEST shot"],
@@ -97,6 +101,19 @@ const duration=x=>x.Submit[0].Frame.DurationMillis;
 const lit=(x,p)=>x.Submit[p].Frame.DotPoints.filter(d=>d.intensity>0).map(d=>d.index).join(',');
 if(frames.some(x=>x.Submit.some(p=>p.Frame.DotPoints.some(d=>d.intensity>85))))finish('unsafe level');
 console.log(frames.map(duration));
+if(process.env.RUSH155){
+ if(frames.map(duration).join()!=="65,55,65,55,80,155,65,55,65,55,80,265,65,55,65,55,80")finish("rush timing");
+ if(val(frames[0],1)<=val(frames[6],1)||val(frames[6],1)<=val(frames[12],1)||!val(frames[16],8))finish("rush fade");
+ console.log("PASS three radiating near-miss beats and repeat suppression");finish();
+}
+if(process.env.PACK155){
+ if(frames.length!==21)finish('pack count');
+ for(let [start,edge,draw] of [[0,0,true],[4,3,false],[13,3,true],[17,0,false]]){
+  for(let k=0;k<4;k++)if(!val(frames[start+k],edge+4*(draw?3-k:k),1)||duration(frames[start+k])!==56)finish('backpack direction');
+ }
+ if(frames.slice(8,13).map(duration).join()!=="65,55,65,55,80"||lit(frames[10],0)||val(frames[8],1)<=val(frames[8],0)||!val(frames[12],8))finish('heartbeat');
+ console.log('PASS mirrored draw and stow and radiating heartbeat');finish();
+}
 if(process.env.HAND155){
  if(frames.map(duration).join()!=="70,70,45,45")finish("unexpected shot count, dry pull or duration");
  frames.forEach((x,i)=>{
