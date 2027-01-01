@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Drawing;
 using System.Windows.Forms;
@@ -14,7 +14,8 @@ partial class Bridge {
         readonly bool testing;
         Label status,percent,stats,state,help,audioInfo,directInfo,profileNote,saveState;
         Label handReadout,exportNote,latency;
-        Button rushMode,heartMode,packMode,holsterMode,face,faceTest;Label headInfo;
+        Button previewSevere,audible;Label severeState;
+        Button justHands,rushMode,heartMode,packMode,holsterMode,face,faceTest;Label headInfo;
         Button guardMode,reviewMode,snapMode,firmMode,dynamicMode,strictMode,rawMode;
         readonly List<Button> hands=new List<Button>(),slots=new List<Button>();
         readonly string[] handKeys={"auto","L","R"};
@@ -39,7 +40,7 @@ partial class Bridge {
         }
         Panel Page(string title,string desc){
             int i=pages.Count;
-            var b=Btn(this,"   "+title,18,100+i*33,169,()=>Switch(i),false,31);
+            var b=Btn(this,"   "+title,18,96+i*30,169,()=>Switch(i),false,29);
             b.TextAlign=ContentAlignment.MiddleLeft;b.Font=Face(15,true);nav.Add(b);
             var p=Box(this,205,99,711,441,card);pages.Add(p);
             Line(p,title,22,13,title=="Pulse && pack"?236:420,33,22,Color.White,true);
@@ -171,12 +172,12 @@ partial class Bridge {
         void ExportJournal(){
             if(testing)return;
             try{
-                using(var dialog=new SaveFileDialog{Title="Export recent events",Filter="Text log (*.txt)|*.txt",FileName="GeronimoVest-1.5.5-"+DateTime.Now.ToString("yyyyMMdd-HHmmss")+".txt",RestoreDirectory=true}){
+                using(var dialog=new SaveFileDialog{Title="Export recent events",Filter="Text log (*.txt)|*.txt",FileName="TAVRVest-1.0.2-"+DateTime.Now.ToString("yyyyMMdd-HHmmss")+".txt",RestoreDirectory=true}){
                     if(dialog.ShowDialog(this)!=DialogResult.OK)return;
                     string[] rows=History();
                     if(rows.Length==0){exportNote.Text="No events yet.";return;}
                     Array.Reverse(rows);
-                    WriteConfig(dialog.FileName,"GeronimoVest 1.5.5   "+DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss zzz")+Environment.NewLine
+                    WriteConfig(dialog.FileName,"TAVR Vest 1.0.2   "+DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss zzz")+Environment.NewLine
                         +"Local time | Source | Event | Result and bridge delay"+Environment.NewLine+String.Join(Environment.NewLine,rows)+Environment.NewLine);
                     exportNote.Text="Exported "+rows.Length+" recent events.";
                 }
@@ -186,31 +187,72 @@ partial class Bridge {
             var cb=new ComboBox{Bounds=new Rectangle(x,y,w,36),Font=Face(17),DropDownStyle=editable?ComboBoxStyle.DropDown:ComboBoxStyle.DropDownList,FlatStyle=FlatStyle.Flat,BackColor=soft,ForeColor=Color.White,MaxLength=40};
             p.Controls.Add(cb);return cb;
         }
+        readonly NativeOverride session=new NativeOverride();
+        bool verified,blocked;
+        long nextCheck;
+        string overrideStatus="";
+        void CheckSession(){
+            if(!session.Active || blocked || Now<nextCheck)return;
+            nextCheck=Now+1000;
+            if(!game){
+                if(Now>launchAfter+70000&&!verified&&!NativeOverride.Running()){
+                    session.Dispose();launchAfter=0;overrideStatus="Launch timed out. Native plug-in released.";
+                }
+                return;
+            }
+            try{
+                if(NativeOverride.NativeLoaded())throw new IOException("Native plug-in loaded.");
+                if(ready&&detected)gameConfirmed=true;
+                if(!verified&&ready&&live&&detected){
+                    verified=true;
+                    paused=false;
+                    Note("Override","Native plug-in absent","Custom output enabled",Now);
+                }
+            }catch(Exception e){
+                connectTaps=gameConfirmed=false;paused=true;blocked=true;
+                overrideStatus="Override stopped. "+e.Message;
+                Note("Override","Paused",e.Message,Now);
+            }
+        }
+        void ToggleFeedback(){
+            if(!testing&&paused&&!verified&&MessageBox.Show(this,"Manual mode does not stop the native plug-in. Only continue if native events are muted. For automatic override, use the launch button instead. Enable manual output?","Manual haptics",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
+            connectTaps=false;handsOnly=false;paused=!paused;
+        }
         void Launch(){
             if(testing||game||ready||Now<launchAfter)return;
             try{
-                using(var request=System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("steam://rungameid/2019620"){UseShellExecute=true})){}
+                overrideStatus="";
+                if(!handsOnly){
+                    gameConfirmed=false;connectTaps=true;paused=true;SyncHands();
+                    if(!detected)throw new IOException("Open bHaptics Player and connect the vest before using automatic override.");
+                    session.Begin();
+                    verified=blocked=false;
+                }
+                using(var request=System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("steam://rungameid/2314160"){UseShellExecute=true})){}
                 launchAfter=Now+20000;
-            }catch(Exception ex){MessageBox.Show(this,ex.Message+" Open Geronimo from SteamVR instead.","Steam launch");}
+            }catch(Exception ex){
+                session.Dispose();paused=true;overrideStatus="Launch stopped. "+ex.Message;
+                MessageBox.Show(this,ex.Message+" No automatic override was applied. For native vest output select Enable hands only.","Steam launch");
+            }
         }
         public Dashboard(bool test=false){
             testing=test||mock;
-            if(!testing)LoadStartupSettings();
+            if(!testing)LoadStartupSettings();else {paused=true;gripAssist=true;}
             saved=CurrentConfig();
-            Text="Geronimo  /  Vest Bridge  1.5.5";BackColor=ink;ForeColor=Color.White;DoubleBuffered=true;
+            Text="TAVR Vest  /  Tactical Assault VR  1.0.2";BackColor=ink;ForeColor=Color.White;DoubleBuffered=true;
             AutoScaleMode=AutoScaleMode.None;ClientSize=new Size(938,654);
             FormBorderStyle=FormBorderStyle.FixedSingle;MaximizeBox=false;StartPosition=FormStartPosition.CenterScreen;
-            Line(this,"GERONIMO",24,16,177,36,26,Color.White,true);
-            Line(this,"VEST BRIDGE   /   1.5.5",26,50,174,22,12,accent,true);
+            Line(this,"TAVR VEST",24,16,177,36,26,Color.White,true);
+            Line(this,"VEST BRIDGE   /   1.0.2",26,50,174,22,12,accent,true);
             status=Line(this,"",226,17,291,30,18,Color.White,true);
             saveState=Line(this,"",227,49,297,22,13,muted);
             Line(this,"MASTER",538,28,70,32,12,muted,true);
             minus=Btn(this,"− 5",610,24,58,()=>strength=Math.Max(10,strength-5));
             percent=Line(this,"",669,24,74,39,19,accent,true);percent.TextAlign=ContentAlignment.MiddleCenter;
             plus=Btn(this,"+ 5",744,24,58,()=>strength=Math.Min(85,strength+5));
-            pause=Btn(this,"",812,24,104,()=>paused=!paused);
+            pause=Btn(this,"",812,24,104,ToggleFeedback);
             Box(this,22,84,894,1,soft);
-            var p=Page("Connection","Connect one vest in bHaptics Player. Keep the bridge open while playing.");
+            var p=Page("Connection","Keep bHaptics Player open. Launch below to block the native plug-in for this session.");
             string[] names1={"PLAYER","VEST","OPENXR","GAME"};
             for(int i=0;i<4;i++){
                 var tile=Box(p,23+i*169,85,158,73,soft);
@@ -223,7 +265,8 @@ partial class Bridge {
             directInfo=Line(p,"",23,296,663,28,15,Color.White);
             sounds=Btn(p,"",23,344,320,()=>enabled=!enabled);
             swap=Btn(p,"",356,344,332,()=>flip=!flip);
-            Line(p,"Startup check     Left tap, right tap, then three OpenXR beats and one VR ready beat.",23,393,665,28,14,muted);
+            justHands=Btn(p,"",23,392,205,()=>handsOnly=!handsOnly,false,34);
+            Line(p,"App: left then right shoulder. Game: 3 + 1 over the heart.",244,392,450,34,14,muted);
             p=Page("Weapons","Auto uses Rifle if unknown. Firm stock adds 40% to stock taps only.");
             firmMode=Btn(p,"",457,13,231,()=>firmStock=!firmStock,false,33);firmMode.BringToFront();
             weapons=Btn(p,"",23,77,203,()=>weaponMenu.Show(weapons,0,weapons.Height),true);
@@ -238,18 +281,18 @@ partial class Bridge {
             side=Btn(p,"",466,77,222,()=>stockLeft=!stockLeft);
             string[] labels={"Pistol","SMG","Rifle","Shotgun","Precision","Suppressed","Stock tap","Rapid response"};
             for(int i=0;i<8;i++){string k=i<6?weaponKeys[i+1]:i==6?"stock":"rapid";Row(p,121+39*i,labels[i],k,i==7?null:k);}
-            p=Page("Damage","Incoming hits use adapter data when available. Test pulses do not confirm game detection.");
+            p=Page("Damage","Exact hit direction requires an external event feed. Flash assist estimates damage.");
             Row(p,86,"Incoming damage","hit","hit");Row(p,133,"Opposite panel","echo","hit");Row(p,180,"Bullet whiz","whiz","whiz");
             direction=Btn(p,"",23,239,212,()=>directional=!directional);
             echo=Btn(p,"",249,239,210,()=>echoOn=!echoOn);
             flash=Btn(p,"",472,239,216,()=>flashOn=!flashOn);
             Line(p,"Flash assist estimates hits from a red flash and game audio. Keep the game mirror visible in the foreground. No images are saved.",23,293,655,58,15,muted);
-            Line(p,"Direction depends on the game adapter. A sound alone cannot locate a wound.",23,357,650,53,15,muted);
+            Line(p,"Sound alone cannot locate a wound. No direct Unity adapter is included.",23,357,650,53,15,muted);
             p=Page("Interactions","Burst guard softens ambiguous audio blasts after repeated shots or a kick.");
             guardMode=Btn(p,"",457,13,231,()=>burstGuard=!burstGuard,false,33);guardMode.BringToFront();
             Row(p,83,"Door kick","kick","kick");Row(p,130,"Grab","grab","grab");Row(p,177,"Handling","handling","handling");
-            Row(p,224,"Optic click","optic","optic");Row(p,271,"Target","aim","aim");
-            Row(p,318,"Pickup","pickup","pickup");handling=Btn(p,"",23,360,209,()=>light=!light);
+            Row(p,224,"Optic click","optic","optic");Row(p,271,"Steady chest","aim","aim");
+            Row(p,318,"Belt pickup","pickup","pickup");handling=Btn(p,"",23,360,209,()=>light=!light);
             grip=Btn(p,"",246,360,210,()=>gripAssist=!gripAssist);snapMode=Btn(p,"",470,360,218,()=>stockAssist=!stockAssist);grip.AccessibleDescription="Estimates grip from OpenXR squeeze input. Unrelated objects can trigger a response.";Line(p,"Grip and snap are estimates. Other clicks can trigger a stock tap.",23,402,660,30,14,muted);
             p=Page("Explosions","Lower the threshold to detect quieter blasts. Shorten the retrigger interval for closer bursts.");
             dynamicMode=Btn(p,"",457,13,231,()=>dynamicBlast=!dynamicBlast,false,33);
@@ -288,7 +331,7 @@ partial class Bridge {
             Box(p,23,291,665,1,soft);
             Btn(p,"Reset to defaults",23,323,209,()=>Profile(3));
             Line(p,"Restore 25% master strength and original controls. Named snapshots remain available.",255,307,431,69,15,muted);
-            Line(p,testing?@"%LOCALAPPDATA%\GeronimoVest\1.5.5":configDir,23,389,664,34,13,muted);
+            Line(p,testing?@"%LOCALAPPDATA%\TAVVest\1.0.0":configDir,23,389,664,34,13,muted);
             p=Page("Calibration","Choose the firing hand or use automatic detection. Tests bypass the hand lock.");
             for(int i=0;i<3;i++){
                 string key=handKeys[i];
@@ -303,7 +346,7 @@ partial class Bridge {
             TestSide(p,361,"rifle","L","Left rifle");TestSide(p,530,"rifle","R","Right rifle");
             Row(p,321,"Rear strength","rear",null);
             Line(p,"Start low. Check each shoulder and its matching back panel. If reversed, use Swap sides on Connection. Pistol rear feedback is lighter than rifle feedback.",23,365,665,61,15,muted);
-            p=Page("Equipment","Gear uses the adapter. Holster assist estimates stow sounds and may misfire.");
+            p=Page("Equipment","Grip assist estimates slide pulls. Other gear cues may require external events.");
             holsterMode=Btn(p,"",457,13,231,()=>holsterAssist=!holsterAssist,false,33);holsterMode.BringToFront();
             Row(p,75,"Support side","support","support");
             Row(p,118,"Magazine seat","reload","reload");
@@ -315,12 +358,14 @@ partial class Bridge {
             headInfo=Line(p,"",245,298,225,37,14,accent,true);
             faceTest=Btn(p,"Test face tap",479,297,209,()=>{if(!testing&&faceOn&&headPresent)Preview("nvg");});
             Line(p,"Enable per session. A green transition in the foreground game mirror estimates goggles down. Other green scenes can trigger a brief facial pulse.",23,347,664,72,15,muted);
-            p=Page("Pulse && pack","Red pulses sustain a heartbeat. A brief white blur gives three fast beats.");
+            p=Page("Pulse && pack","Sustained red edges and repeated low game thumps strengthen the left heartbeat.");
             heartMode=Btn(p,"",458,13,230,()=>injuryOn=!injuryOn,false,33);heartMode.BringToFront();
             Row(p,79,"Injury pulse","injury","injury");
             Row(p,120,"Near-miss rush","rush","rush");
             rushMode=Btn(p,"",268,13,180,()=>rushOn=!rushOn,false,33);rushMode.BringToFront();
-            Box(p,23,182,664,1,soft);
+            severeState=Line(p,"",23,158,273,31,14,amber,true);
+            audible=Btn(p,"",305,158,203,()=>extraSound=!extraSound,false,30);
+            previewSevere=Btn(p,"Test severe",520,158,168,()=>{if(!testing&&detected&&!paused)QueueCue("injury","L","Preview",160);},false,30);
             Line(p,"Over the shoulder",23,195,370,32,19,Color.White,true);
             packMode=Btn(p,"",458,194,230,()=>packOn=!packOn,false,33);
             Row(p,239,"Backpack","pack",null);
@@ -333,11 +378,19 @@ partial class Bridge {
             }
             Line(p,"Grip over the same shoulder to draw. Release there to stow. This checks movement, not inventory. Incompatible tracking can miss gestures.",23,340,660,75,15,muted);
             EventBoard();
+            p=Page("Hands && gear","OpenXR estimates motion. Hand strength controls both controller vibration and added taps.");
+            Row(p,82,"Controller hands","hands",null);
+            Row(p,129,"Steady chest","aim","aim");
+            Row(p,176,"Pull to back","pull","grab");
+            Row(p,223,"Belt pockets","pickup","pickup");
+            Row(p,270,"Charging handle","slide","slide");
+            Box(p,23,321,664,1,soft);
+            Line(p,"Hold steady for one second for a chest tap on the tracked side. Grip assist in Interactions controls vest gestures. Back strength scales the grab level. Test buttons pulse the vest only.",23,335,656,83,15,muted);
             Line(this,"Tests send real pulses",26,465,172,24,13,amber,true);
             Line(this,"100% = normal\n150% = 1.5× normal",26,493,170,47,14,muted);
             stats=Line(this,"",24,548,887,36,14,muted);
             exit=Btn(this,"Close bridge",20,590,167,Close);
-            launch=Btn(this,"Start Geronimo",205,590,711,Launch,true);
+            launch=Btn(this,"Start Tactical Assault VR",205,590,711,Launch,true);
             Switch(0);UpdateView();timer.Interval=150;
             timer.Tick+=(s,e)=>{
                 // Close on the UI thread through the same path as Close bridge.
@@ -381,8 +434,9 @@ partial class Bridge {
             catch(Exception e){settingsError="Save failed. "+e.Message;dirtyAt=Now+3000;}
         }
         public void UpdateView(){
-            Persist(false);
-            status.Text=failure!=null?"Bridge stopped":paused?"Feedback paused":player;
+            Persist(false);if(!testing){CheckSession();SyncHands();}
+            pause.Enabled=!session.Active||verified&&!blocked;justHands.Enabled=paused&&!session.Active;justHands.Text=handsOnly?"Stop hands only":"Enable hands only";
+            status.Text=handsOnly?"Hands only":failure!=null?"Bridge stopped":paused?(connectTaps?"Gameplay paused":"Feedback paused"):player;
             saveState.Text=settingsError!=""?settingsError:dirtyAt>=0?"Saving changes…":vestSlot+"   /   Saved locally";
             Highlight(hands,handMode);Highlight(slots,vestSlot);
             handReadout.Text=HandStatus();latency.Text=ShotStats();
@@ -394,26 +448,40 @@ partial class Bridge {
             values[1].Text=detected?(recoveries>0?"Restored x"+recoveries:"Connected"):"Waiting";
             values[2].Text=live?"VR ready":ready?"Connected":"Waiting";
             values[3].Text=game?"Running":"Waiting";
-            state.Text=failure!=null?"Bridge stopped":paused?"Feedback paused":game&&!ready?"Game detected":notice;
-            help.Text=failure??(!detected?"Connect your vest in bHaptics Player. Keep this window open.":paused?"Click Resume to continue.":live?"VR session started. Keep the bridge running during play.":ready?"Waiting for the VR session. Keep your headset awake.":game?"If this persists, restart Geronimo with this bridge open.":"Click Start Geronimo or launch from SteamVR.");
+            state.Text=handsOnly?"Controller adjustments active":failure!=null?"Bridge stopped":paused?"Vest feedback paused":game&&!ready?"Game detected":notice;
+            help.Text=handsOnly?"Custom vest output is paused. Adjust controller strength in Hands && gear.":failure??(!detected?"Connect your vest in bHaptics Player. Keep this window open.":paused?"Mute native vest events first. Resume enables the bridge and controller adjustments.":live?"VR session started. Keep the bridge running during play.":ready?"Waiting for the VR session. Keep your headset awake.":game?"If this persists, restart TAV with this bridge open.":"Click Start TAV or launch from SteamVR.");
+            if(overrideStatus.Length>0){state.Text="Automatic override unavailable";help.Text=overrideStatus;}
+            else if(session.Active){
+                state.Text=verified?(paused?"Override paused":"Custom haptics active"):"Native plug-in locked";
+                help.Text=verified?"The game plug-in is excluded until exit. Restart without override for native effects.":"Waiting for the game, vest and OpenXR. Output starts after the native plug-in check.";
+            }else if(!handsOnly&&paused){
+                state.Text=game?"Existing session  /  native effects may be active":detected?"Automatic override ready":"Waiting for a vest";
+                help.Text=game?"Exit the game. Reopen this bridge and launch with override for a fresh session.":!detected?"Open bHaptics Player and pair one vest. For controller feedback alone, choose Enable hands only.":"Launch with override to use custom haptics. If the game fails to start, close the bridge and relaunch normally.";
+            }
             percent.Text=strength+"%";swap.Text=flip?"Restore sides":"Swap sides";pause.Text=paused?"Resume":"Pause";
             bool input=Now-Interlocked.Read(ref signalAt)<1200;
             audioInfo.Text=enabled?"Audio ON   /   "+(!game?"Waiting for game":paused?"Paused":!detected?"Waiting for vest":input?"Signal detected":sound=="Connected"?"No recent sound":sound)+"     /     Cues  "+Interlocked.Read(ref heard):"Audio OFF   /   Controller and optional game events only";
-            directInfo.Text="Direct events   /   "+(Adapter?"Receiving":"Adapter inactive")+"     /     Events  "+Interlocked.Read(ref directCount);
+            directInfo.Text="Direct events   /   "+(Adapter?"Receiving":"No external feed")+"     /     Events  "+Interlocked.Read(ref directCount);
             flash.Text=flashOn?"Flash assist: On":"Flash assist: Off";
             handling.Text=light?"Handling: Light":"Handling: Full";grip.Text=gripAssist?"Grip assist: On":"Grip assist: Off";
             direction.Text=directional?"Direction: On":"Direction: Off";
             face.Text=faceOn?"NVG face tap: On":"NVG face tap: Off";
             headInfo.Text=headPresent?"Head detected":"Head not detected";
             faceTest.Enabled=faceOn&&headPresent&&detected&&!paused;
+            bool strong=Now-Interlocked.Read(ref severeAt)<950&&!paused&&detected;
+            severeState.Text=strong?"SEVERE   /   Heart thump":injuryOn&&enabled?"Severe injury   /   Audio + visual":"Severe injury   /   Off";
+            severeState.ForeColor=strong?Color.Salmon:muted;
+            audible.Text=extraSound?"Added sound: On":"Added sound: Off";
+            previewSevere.Enabled=detected&&!paused;
+            if(strong){status.Text="Severe injury";status.ForeColor=Color.Salmon;}else status.ForeColor=Color.White;
             rushMode.Text=rushOn?"Near miss: On":"Near miss: Off";heartMode.Text=injuryOn?"Heartbeat: On":"Heartbeat: Off";packMode.Text=packOn?"Backpack: On":"Backpack: Off";
             reviewMode.Text=saveReview?"Save on exit: On":"Save on exit: Off";
             guardMode.Text=burstGuard?"Burst guard: On":"Burst guard: Off";
             holsterMode.Text=holsterAssist?"Holster assist: On":"Holster assist: Off";
             snapMode.Text=stockAssist?"Snap assist: On":"Snap assist: Off";firmMode.Text=firmStock?"Firm stock: On":"Firm stock: Off";
             echo.Text=echoOn?"Hit echo: On":"Hit echo: Off";int index=Array.IndexOf(weaponKeys,weapon);weapons.Text="Weapon: "+weaponLabels[index]+"   ▼";foreach(ToolStripMenuItem item in weaponMenu.Items)item.Checked=item.Text==weaponLabels[index];shots.Text=through?"Front then back":"Front + back";
-            launch.Enabled=!checkingExit&&!game&&!ready&&Now>=launchAfter;
-            launch.Text=checkingExit?"Checking game exit...":game?"Geronimo running  /  Bridge closes when the game exits":ready?"Geronimo running":Now<launchAfter?"Opening Steam...":"Start Geronimo";
+            launch.Enabled=!session.Active&&!checkingExit&&!game&&!ready&&Now>=launchAfter;
+            launch.Text=checkingExit?"Checking game exit...":game?"TAV running  /  Bridge closes when the game exits":ready?"TAV running":session.Active?"Waiting for Tactical Assault VR...":Now<launchAfter?"Opening Steam...":handsOnly?"Start Tactical Assault VR   /   Native vest":"Launch Tactical Assault VR   /   Automatic override";
             sounds.Text=enabled?"Turn audio cues off":"Turn audio cues on";side.Text="Stock side: "+(stockLeft?"Left":"Right");
             stats.Text=String.Format("Rumble  {0}      Pulses sent  {1}      Last  /  {2}",Interlocked.Read(ref events),Interlocked.Read(ref sends),activity);
             foreach(var m in meters)m.Sync();
@@ -423,7 +491,7 @@ partial class Bridge {
                 if(lastHistory!=top){lastHistory=top;history.BeginUpdate();history.Items.Clear();if(rows.Length>0)history.Items.AddRange(rows);else history.Items.Add(top);history.EndUpdate();}
             }
         }
-        protected override void Dispose(bool disposing){if(disposing){timer.Dispose();weaponMenu.Dispose();Persist(true);}base.Dispose(disposing);}
+        protected override void Dispose(bool disposing){if(disposing){timer.Dispose();session.Dispose();weaponMenu.Dispose();Persist(true);}base.Dispose(disposing);}
         internal void CapturePages(){
             for(int i=0;i<pages.Count;i++){
                 Switch(i);UpdateView();
@@ -445,7 +513,7 @@ partial class Bridge {
         internal void TestControls(){
             var method=typeof(Button).GetMethod("OnClick",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance);
             foreach(var b in new[]{plus,minus,swap,sounds,side,echo,shots,flash,handling,pause,grip,direction})method.Invoke(b,new object[]{EventArgs.Empty});
-            Check(strength==25 && flip && !enabled && stockLeft && !echoOn && through && flashOn && !light && paused && gripAssist && !directional);
+            Check(strength==25 && flip && !enabled && stockLeft && !echoOn && through && flashOn && !light && !paused && !gripAssist && !directional);
             for(int j=0;j<pages.Count;j++){Switch(j);UpdateView();}
             ((ToolStripMenuItem)weaponMenu.Items[4]).PerformClick();SetGain("shotgun",145);
             method.Invoke(hands[1],new object[]{EventArgs.Empty});

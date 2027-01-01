@@ -56,7 +56,7 @@ Result onDestroySession(Handle h){
     auto result=destroySession(h);
     if(!result){
         AcquireSRWLockExclusive(&bindings);
-        forgetPoses(h,true);
+        forgetPoses(h,true);resetHands();
         ReleaseSRWLockExclusive(&bindings);
     }
     return result;
@@ -91,8 +91,8 @@ Result onViews(Handle session,const ViewInfo* info,ViewState* state,uint32_t cap
     return result;
 }
 const char* packEvent(Handle session,const char* event){
-    bool draw=!strcmp(event,"GRV1 GRIP L DOWN")||!strcmp(event,"GRV1 GRIP R DOWN");
-    if(!draw && strcmp(event,"GRV1 GRIP L UP") && strcmp(event,"GRV1 GRIP R UP"))return nullptr;
+    bool draw=!strcmp(event,"TVR1 GRIP L DOWN")||!strcmp(event,"TVR1 GRIP R DOWN");
+    if(!draw && strcmp(event,"TVR1 GRIP L UP") && strcmp(event,"TVR1 GRIP R UP"))return nullptr;
     bool isLeft=event[10]=='L';
     const auto &p=controllers[isLeft?0:1];
     auto now=GetTickCount64();
@@ -108,5 +108,5 @@ const char* packEvent(Handle session,const char* event){
     float lateral=(dx*bz-dz*bx)/len*(isLeft?-1.f:1.f), rear=(dx*bx+dz*bz)/len;
     if(!(lateral>=.08f && lateral<=.50f && dy>=-.32f && dy<=.32f &&
          rear<=.48f && (rear>=.035f || (dy>=.04f && rear>=-.10f))))return nullptr;
-    return isLeft?(draw?"GRV1 PACK L DRAW":"GRV1 PACK L STOW"):(draw?"GRV1 PACK R DRAW":"GRV1 PACK R STOW");
+    return isLeft?(draw?"TVR1 PACK L DRAW":"TVR1 PACK L STOW"):(draw?"TVR1 PACK R DRAW":"TVR1 PACK R STOW");
 }

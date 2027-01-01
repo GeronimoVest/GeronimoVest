@@ -8,7 +8,8 @@
 #include "Abi.h"
 static int instance, action, action2, counter, queries;
 static Result status;
-Result apply(Handle, const Action*, const Vibration*) { ++counter; return status; }
+static Vibration last{};
+Result apply(Handle, const Action*, const Vibration* v) { last=*v; ++counter; return status; }
 Result suggest(Handle, const Profile*) { return status; }
 static int gripLeft, gripRight, gripBoth, trigger, triggerBoth, triggerR, rejected, reads;
 static FloatState analog{24,&instance,1.0f,0,1234567890123LL,1};
@@ -123,7 +124,7 @@ void testGrip(const Request &r,Handle h,bool recreated) {
         expect(nullptr);
         assert(!bindActions(h,&profile));
         sampleFloat(&gripLeft,1,1);
-        expect("GRV1 GRIP L DOWN");
+        expect("TVR1 GRIP L DOWN");
         return;
     }
     assert(!bindActions(h,&profile));
@@ -156,43 +157,43 @@ void testGrip(const Request &r,Handle h,bool recreated) {
 
     sampleFloat(&trigger,0,0.8f);
     sampleBoolean(&triggerR,2,1);
-    expect("GRV1 TRIGGER L DOWN");
-    expect("GRV1 TRIGGER R DOWN");
+    expect("TVR1 TRIGGER L DOWN");
+    expect("TVR1 TRIGGER R DOWN");
     sampleFloat(&triggerBoth,1,0);
     sampleFloat(&trigger,1,0.5f);
     expect(nullptr);
     sampleFloat(&trigger,1,1);
     sampleBoolean(&triggerR,2,1);
-    expect("GRV1 TRIGGER L HOLD");
-    expect("GRV1 TRIGGER R HOLD");
+    expect("TVR1 TRIGGER L HOLD");
+    expect("TVR1 TRIGGER R HOLD");
     sampleFloat(&trigger,1,0.1f);
     digital.active=0;
     sampleBoolean(&triggerR,2,1);
     digital.active=1;
-    expect("GRV1 TRIGGER L UP");
-    expect("GRV1 TRIGGER R UP");
+    expect("TVR1 TRIGGER L UP");
+    expect("TVR1 TRIGGER R UP");
     sampleFloat(&triggerBoth,2,0.95f);
     sampleFloat(&triggerBoth,2,0.0f);
     sampleFloat(&triggerBoth,1,0.75f);
     sampleFloat(&triggerBoth,1,0.1f);
-    expect("GRV1 TRIGGER R DOWN");
-    expect("GRV1 TRIGGER R UP");
-    expect("GRV1 TRIGGER L DOWN");
-    expect("GRV1 TRIGGER L UP");
+    expect("TVR1 TRIGGER R DOWN");
+    expect("TVR1 TRIGGER R UP");
+    expect("TVR1 TRIGGER L DOWN");
+    expect("TVR1 TRIGGER L UP");
     sampleFloat(&gripLeft,0,0.9f);
     sampleFloat(&gripLeft,0,0); // Bounce
     sampleFloat(&gripLeft,0,0.9f);
     sampleBoolean(&gripRight,2,1);
     sampleBoolean(&gripRight,2,0);
     sampleBoolean(&gripRight,2,1);
-    expect("GRV1 GRIP L DOWN");
-    expect("GRV1 GRIP R DOWN");
+    expect("TVR1 GRIP L DOWN");
+    expect("TVR1 GRIP R DOWN");
     Sleep(65);
     sampleFloat(&gripLeft,1,0.5f); // Still pressed
     sampleBoolean(&gripBoth,1,0); // Idle second action cannot release this hand
     sampleBoolean(&gripRight,2,1);
     sampleBoolean(&gripBoth,0,1);
-    expect("GRV1 GRIP U DOWN");
+    expect("TVR1 GRIP U DOWN");
     expect(nullptr);
     Sleep(750); // Plus the 200 ms negative receive above
     sampleFloat(&gripLeft,1,1);
@@ -201,31 +202,31 @@ void testGrip(const Request &r,Handle h,bool recreated) {
     sampleFloat(&gripLeft,1,1);
     sampleBoolean(&gripRight,2,1);
     sampleBoolean(&gripBoth,0,1);
-    expect("GRV1 GRIP L HOLD");
-    expect("GRV1 GRIP R HOLD");
-    expect("GRV1 GRIP U HOLD");
+    expect("TVR1 GRIP L HOLD");
+    expect("TVR1 GRIP R HOLD");
+    expect("TVR1 GRIP U HOLD");
     expect(nullptr);
     sampleFloat(&gripLeft,1,0.1f);
-    expect("GRV1 GRIP L UP");
+    expect("TVR1 GRIP L UP");
     sampleBoolean(&gripRight,2,0);
-    expect("GRV1 GRIP R UP");
+    expect("TVR1 GRIP R UP");
     Sleep(65);
     sampleBoolean(&gripBoth,0,0);
-    expect("GRV1 GRIP U UP");
+    expect("TVR1 GRIP U UP");
 
     sampleFloat(&gripLeft,1,1);
-    expect("GRV1 GRIP L DOWN");
+    expect("TVR1 GRIP L DOWN");
     analog.active=0;
     sampleFloat(&gripLeft,1,0);
-    expect("GRV1 GRIP L UP");
+    expect("TVR1 GRIP L UP");
     analog.active=1;
     sampleFloat(&gripLeft,1,1);
-    expect("GRV1 GRIP L DOWN");
+    expect("TVR1 GRIP L DOWN");
     assert(!r.get(h,"xrBeginSession",&p));
     assert(!reinterpret_cast<BeginSession>(p)(&action2,h));
-    expect("GRV1 LIVE");
+    expect("TVR1 LIVE");
     sampleFloat(&gripLeft,1,1);
-    expect("GRV1 GRIP L DOWN");
+    expect("TVR1 GRIP L DOWN");
 
     Pair poses[]={{&poseAction,13},{&poseAction,16}};
     Profile poseProfile{51,nullptr,54,2,poses};
@@ -253,21 +254,64 @@ void testGrip(const Request &r,Handle h,bool recreated) {
         SpaceLocation location{42,nullptr,flags,{0,0,0,1,{x,-.1f,z}}};
         assert(!locate(space,base,vi.time+dt,&location));
     };
+    assert(!r.get(h,"xrApplyHapticFeedback",&p));
+    auto sendBuzz=reinterpret_cast<Apply>(p);
+    Action out{59,nullptr,&action,2};
+    Vibration pulse{13,nullptr,20000000,100,.8f};
+    assert(!sendBuzz(&action2,&out,&pulse));
+    expect("TVR1 R 0.80 20 100");
+    Sleep(60);
+    int initial=counter;
+    refresh(&action2,a,-.02f,-.36f);
+    refresh(&action2,b,.02f,-.52f);
+    sampleBoolean(&gripRight,2,1);
+    expect("TVR1 GRIP R DOWN");
+    assert(counter==initial+1 && last.amplitude==.12f && last.nanoseconds==12000000);
+    Sleep(120);
+    refresh(&action2,a,-.02f,-.36f);
+    refresh(&action2,b,.02f,-.35f);
+    sampleBoolean(&gripRight,2,0);
+    expect("TVR1 GRIP R UP");expect("TVR1 SLIDE R");
+    assert(counter==initial+2 && last.amplitude==.24f && last.nanoseconds==24000000);
+    Sleep(60);
+    refresh(&action2,b,.10f,-.32f);
+    SpaceLocation low{42,nullptr,15,{0,0,0,1,{.1f,-.55f,-.27f}}};
+    assert(!locate(b,&baseSpace,vi.time,&low));
+    sampleBoolean(&gripRight,2,1);
+    expect("TVR1 BELT R");expect("TVR1 GRIP R DOWN");
+    Sleep(60);
+    sampleBoolean(&gripRight,2,0);expect("TVR1 GRIP R UP");
+    Sleep(60);
+    sampleFloat(&gripLeft,1,0);expect("TVR1 GRIP L UP");
+    Sleep(60);
+    for(int j=0;j<24;j++){
+        refresh(&action2,a,-.02f,-.36f);
+        refresh(&action2,b,.02f,-.52f);
+        sampleFloat(&gripLeft,1,1);
+        sampleBoolean(&gripRight,2,1);
+        Sleep(50);
+    }
+    expect("TVR1 GRIP L DOWN");expect("TVR1 GRIP R DOWN");
+    expect("TVR1 GRIP L HOLD");expect("TVR1 GRIP R HOLD");expect("TVR1 STEADY L");
+    assert(last.amplitude==.08f && counter==initial+5);
+    expect(nullptr);
+    sampleBoolean(&gripRight,2,0);expect("TVR1 GRIP R UP");
+    puts("PASS taps, pull, no recursive UDP, belt and steady");
     Sleep(60);refresh(&action2,a,-.25f,.18f);
-    sampleFloat(&gripLeft,1,0);expect("GRV1 GRIP L UP");expect("GRV1 PACK L STOW");
+    sampleFloat(&gripLeft,1,0);expect("TVR1 GRIP L UP");expect("TVR1 PACK L STOW");
     Sleep(60);refresh(&action2,a,-.25f,.18f);
-    sampleFloat(&gripLeft,1,1);expect("GRV1 GRIP L DOWN");expect("GRV1 PACK L DRAW");
+    sampleFloat(&gripLeft,1,1);expect("TVR1 GRIP L DOWN");expect("TVR1 PACK L DRAW");
     refresh(&action2,b,.25f,.18f);
-    sampleBoolean(&gripRight,2,1);expect("GRV1 GRIP R DOWN");expect("GRV1 PACK R DRAW");
+    sampleBoolean(&gripRight,2,1);expect("TVR1 GRIP R DOWN");expect("TVR1 PACK R DRAW");
     Sleep(60);refresh(&action2,b,.25f,.18f);
-    sampleBoolean(&gripRight,2,0);expect("GRV1 GRIP R UP");expect("GRV1 PACK R STOW");
+    sampleBoolean(&gripRight,2,0);expect("TVR1 GRIP R UP");expect("TVR1 PACK R STOW");
     for(int i=0;i<8;i++){
         Sleep(60);
         refresh(i==0?h:&action2,b,i==1?-.25f:.25f,i==2?-.4f:.18f,i==3?70000000:0,i==4?h:&baseSpace,i==5?2:15);
         if(i==6)Sleep(125);
         if(i==7)assert(!removeSpace(b));
         sampleBoolean(&gripRight,2,i%2==0?1:0);
-        expect(i%2==0?"GRV1 GRIP R DOWN":"GRV1 GRIP R UP");
+        expect(i%2==0?"TVR1 GRIP R DOWN":"TVR1 GRIP R UP");
     }
     expect(nullptr);
     puts("PASS backpack squeeze/release, left/right, session, side, front, time, base, tracking, stale and destroyed space");
@@ -279,7 +323,7 @@ void testGrip(const Request &r,Handle h,bool recreated) {
     assert(!bindActions(h,&other));
     sampleFloat(&gripLeft,1,1);
     sampleBoolean(&rejected,1,1);
-    expect("GRV1 GRIP L DOWN");
+    expect("TVR1 GRIP L DOWN");
     expect(nullptr);
     // Replacing the profile removes its held action and the ambiguity.
     alternate[0]={&rejected,13}; // unrelated binding
@@ -288,7 +332,7 @@ void testGrip(const Request &r,Handle h,bool recreated) {
     sampleBoolean(&rejected,1,1);
     expect(nullptr);
     sampleFloat(&gripLeft,1,1);
-    expect("GRV1 GRIP L DOWN");
+    expect("TVR1 GRIP L DOWN");
 }
 int main(int argc,char**) {
     bool game=argc>1;
@@ -305,10 +349,10 @@ int main(int argc,char**) {
         fprintf(stderr,"Could not bind UDP %d (Winsock %d).\n",bridgePort,WSAGetLastError());
         return 1;
     }
-#ifdef GERONIMO_ISOLATED_TEST
+#ifdef TAV_ISOLATED_TEST
     HMODULE dll=LoadLibraryW(L".\\MockLayer.dll");
 #else
-    HMODULE dll=LoadLibraryW(L".\\GeronimoLayer.dll");
+    HMODULE dll=LoadLibraryW(L".\\TAVLayer.dll");
 #endif
     assert(dll);
     auto negotiate=reinterpret_cast<Negotiate>(GetProcAddress(dll,"xrNegotiateLoaderApiLayerInterface"));
@@ -321,7 +365,7 @@ int main(int argc,char**) {
     Chain chain{{4,1,sizeof(Chain)},nullptr,"",&next};
     Handle h=nullptr;
     assert(!r.create(nullptr,&chain,&h) && h==&instance && chain.next==&next);
-    expect(game?"GRV1 READY":nullptr);
+    expect(game?"TVR1 READY":nullptr);
     Proc p;
     if(!game) {
         assert(queries==0);
@@ -346,14 +390,14 @@ int main(int argc,char**) {
     expect(nullptr);
     status=0;
     assert(!start(&action2,h) && begins==3);
-    expect(game?"GRV1 LIVE":nullptr);
+    expect(game?"TVR1 LIVE":nullptr);
     assert(!r.get(h,"xrApplyHapticFeedback",&p));
     auto emit=reinterpret_cast<Apply>(p);
     assert((emit!=apply)==game);
     Action info{59,nullptr,&action,1};
     Vibration v{13,nullptr,30000000,150,0.80f};
     assert(!emit(h,&info,&v));
-    expect(game?"GRV1 L 0.80 30 150":nullptr);
+    expect(game?"TVR1 L 0.80 30 150":nullptr);
     if(game) {
         assert(!r.get(h,"xrSuggestInteractionProfileBindings",&p));
         Pair pair{&action,4};
@@ -363,17 +407,17 @@ int main(int argc,char**) {
         info.hand=0;
         v.nanoseconds=-1;
         assert(!emit(h,&info,&v));
-        expect("GRV1 R 0.80 0 150");
+        expect("TVR1 R 0.80 0 150");
         pair.binding=3;
         assert(!bindActions(h,&profile));
         assert(!emit(h,&info,&v));
-        expect("GRV1 U 0.80 0 150");
+        expect("TVR1 U 0.80 0 150");
         info.action=&action2;
         info.hand=2;
         v.amplitude=1;
         v.nanoseconds=1100000;
         assert(!emit(h,&info,&v));
-        expect("GRV1 R 1.00 2 150");
+        expect("TVR1 R 1.00 2 150");
         status=-1;
         assert(emit(h,&info,&v)==-1);
         status=8;
@@ -387,6 +431,22 @@ int main(int argc,char**) {
         expect(nullptr);
         assert(counter==8);
         testGrip(r,h,false);
+        wchar_t settings[2048]{};
+        if(GetEnvironmentVariableW(L"TAV_TEST_SETTINGS",settings,2048)){
+            auto check=[&](int gain,float expected){
+                FILE* fp=nullptr;
+                assert(!_wfopen_s(&fp,settings,L"w") && fp);
+                fprintf(fp,"%d\n",gain);
+                fclose(fp);
+                Sleep(550);
+                v.amplitude=.8f;
+                assert(!emit(h,&info,&v));
+                assert(last.amplitude==expected && v.amplitude==.8f);
+                expect("TVR1 R 0.80 2 150");
+            };
+            check(50,.4f);check(200,1);check(0,0);check(-1,.8f);check(300,.8f);
+            puts("PASS hands gain, clamp, mute, pause, invalid and original vest amplitudes");
+        }
     }
     assert(!r.get(h,"xrDestroyInstance",&p));
     auto finish=reinterpret_cast<Destroy>(p);
@@ -395,17 +455,17 @@ int main(int argc,char**) {
     expect(nullptr);
     status=0;
     assert(!finish(h) && ends==2);
-    expect(game?"GRV1 END":nullptr);
+    expect(game?"TVR1 END":nullptr);
     if(game) {
         assert(!r.create(nullptr,&chain,&h));
-        expect("GRV1 READY");
+        expect("TVR1 READY");
         assert(!r.get(h,"xrBeginSession",&p));
         assert(!reinterpret_cast<BeginSession>(p)(&action2,h) && begins==5);
-        expect("GRV1 LIVE");
+        expect("TVR1 LIVE");
         testGrip(r,h,true);
         assert(!r.get(h,"xrDestroyInstance",&p));
         assert(!reinterpret_cast<Destroy>(p)(h) && ends==3);
-        expect("GRV1 END");
+        expect("TVR1 END");
     }
     FreeLibrary(dll);
     closesocket(s);

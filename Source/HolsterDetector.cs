@@ -1,4 +1,4 @@
-// Optional estimate for a short fabric sweep with a bright, abrupt ending.
+﻿// Optional estimate for a short fabric sweep with a bright, abrupt ending.
 // Use one instance per mono 48 kHz stream. No samples are retained.
 public sealed class HolsterDetector
 {

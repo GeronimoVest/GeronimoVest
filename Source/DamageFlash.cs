@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Diagnostics;
 using System.Text;
 using System.Runtime.InteropServices;
@@ -18,12 +18,13 @@ public sealed class DamageFlash
 
     // No desktop DC, PrintWindow, inactive window capture, screenshots or files.
     // Read two narrow strips from the foreground game's own client DC.
+    public int BilateralRed {get;private set;}
     public int PulseLevel {get;private set;}
     InjuryPulse pulse;PaleBlur blur;
     public bool NearMiss {get;private set;}
     long pulseTime;
     public int PollPulse(int pid,long t){
-        pulseTime=t;PulseLevel=0;NearMiss=false;
+        pulseTime=t;BilateralRed=0;PulseLevel=0;NearMiss=false;
         if(pulse==null)pulse=new InjuryPulse();
         Sample(pid,false);
         return PulseLevel;
@@ -53,6 +54,7 @@ public sealed class DamageFlash
                     int p=dots[i],d=((p>>16)&255)-Math.Max(p&255,(p>>8)&255);
                     if(i%(2*W)<W)left+=d;else right+=d;
                 }
+                BilateralRed=Math.Min(left,right)/(W*H);
                 PulseLevel=pulse.Push((int)Math.Round(left/(double)(W*H)),(int)Math.Round(right/(double)(W*H)),pulseTime);
                 return PulseLevel>0;
             }
@@ -75,8 +77,7 @@ public sealed class DamageFlash
             int size=path.Capacity;
             if(!QueryFullProcessImageName(handle,0,path,ref size)) return false;
             string name=System.IO.Path.GetFileName(path.ToString());
-            return String.Equals(name,"Geronimo-Win64-Shipping.exe",StringComparison.OrdinalIgnoreCase) ||
-                   String.Equals(name,"Geronimo.exe",StringComparison.OrdinalIgnoreCase);
+            return String.Equals(name,"Tactical Assault VR.exe",StringComparison.OrdinalIgnoreCase);
         }
         finally { path.Clear(); CloseHandle(handle); }
     }

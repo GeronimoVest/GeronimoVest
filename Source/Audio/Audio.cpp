@@ -1,4 +1,4 @@
-// Windows process loopback. No default device fallback or file output.
+﻿// Windows process loopback. No default device fallback or file output.
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <windows.h>
@@ -30,7 +30,7 @@ DWORD parsePid(const wchar_t *text) {
 }
 bool targetName(const wchar_t *path) {
     auto last=wcsrchr(path,L'\\');
-    return last && !_wcsicmp(last+1,L"Geronimo-Win64-Shipping.exe");
+    return last && !_wcsicmp(last+1,L"Tactical Assault VR.exe");
 }
 bool verify(HANDLE process) {
     wchar_t path[32768];
@@ -143,9 +143,9 @@ int stream(HANDLE game,HANDLE output) {
 #ifndef AUDIO_TEST
 int wmain(int argc,wchar_t **argv) {
     DWORD pid=argc==2 ? parsePid(argv[1]) : 0;
-    if(!pid) {fputs("Usage: GeronimoAudio.exe <Geronimo PID>\n",stderr);return 2;}
+    if(!pid) {fputs("Usage: TAVAudio.exe <TAV PID>\n",stderr);return 2;}
     Owned game{OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION|SYNCHRONIZE,FALSE,pid)};
-    if(!verify(game.h)) {fputs("Expected running Geronimo-Win64-Shipping.exe\n",stderr);return 2;}
+    if(!verify(game.h)) {fputs("Expected running Tactical Assault VR.exe\n",stderr);return 2;}
     HANDLE output=GetStdHandle(STD_OUTPUT_HANDLE);
     if(GetFileType(output)!=FILE_TYPE_PIPE) {fputs("Expected a stdout pipe\n",stderr);return 2;}
     int result=2;

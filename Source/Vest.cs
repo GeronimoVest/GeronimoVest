@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Net.WebSockets;
 using System.Text;
@@ -19,7 +19,7 @@ public sealed class Vest : IDisposable
         {
             socket.Options.Proxy = null;
             using (var timeout = new CancellationTokenSource(2300))
-                socket.ConnectAsync(new Uri("ws://127.0.0.1:" + port + "/v2/feedbacks?app_id=local.geronimo.vest&app_name=GeronimoVest"), timeout.Token).GetAwaiter().GetResult();
+                socket.ConnectAsync(new Uri("ws://127.0.0.1:" + port + "/v2/feedbacks?app_id=local.tavr.vest&app_name=TAVR%20Vest"), timeout.Token).GetAwaiter().GetResult();
             reader = Drain();
         }
         catch (Exception ex)
@@ -82,7 +82,7 @@ public sealed class Vest : IDisposable
         {
             var panel = side == 0 ? "VestFront" : "VestBack";
             if (side != 0) json.Append(',');
-            json.Append(@"{""Type"":""frame"",""Key"":""Geronimo_").Append(panel).Append(@""",""Frame"":{""Position"":""").Append(panel)
+            json.Append(@"{""Type"":""frame"",""Key"":""TAV_").Append(panel).Append(@""",""Frame"":{""Position"":""").Append(panel)
                 .Append(@""",""DurationMillis"":").Append(side==1 && backMs>0?backMs:durationMs).Append(@",""PathPoints"":[],""DotPoints"":[");
             for (int i = 0; i < 20; i++)
             {
@@ -101,7 +101,7 @@ public sealed class Vest : IDisposable
     public bool FaceTap(int strength){
         if(!HasHead||Device!="vest found")return false;
         int level=Math.Min(10,Math.Max(1,strength/4));
-        var s=new StringBuilder(@"{""Submit"":[{""Type"":""frame"",""Key"":""Geronimo_NVG"",""Frame"":{""Position"":""Head"",""DurationMillis"":45,""PathPoints"":[],""DotPoints"":[");
+        var s=new StringBuilder(@"{""Submit"":[{""Type"":""frame"",""Key"":""TAV_NVG"",""Frame"":{""Position"":""Head"",""DurationMillis"":45,""PathPoints"":[],""DotPoints"":[");
         for(int i=0;i<6;i++){
             if(i>0)s.Append(',');
             s.Append(@"{""index"":").Append(i).Append(@",""intensity"":").Append(level).Append('}');

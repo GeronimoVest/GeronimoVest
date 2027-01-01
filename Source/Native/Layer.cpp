@@ -4,6 +4,8 @@
 #include <cstring>
 #include <cstdio>
 #include <cmath>
+#include <atomic>
+#include <cstdlib>
 #include "Abi.h"
 
 namespace {
@@ -37,14 +39,16 @@ struct PressState { Handle owner; ULONGLONG edge, pulse; };
 PressState triggers[2]{};
 PressState hands[3]{}; // left, right, aggregate with unknown hand
 
+void resetHands();
 #include "Pack.inl"
+#include "Hands.inl"
 
 bool isGame() {
     wchar_t path[2048];
     DWORD n=GetModuleFileNameW(nullptr,path,2048);
     if (!n || n>=2048) return false;
     auto slash=wcsrchr(path,L'\\');
-    return slash && !_wcsicmp(slash+1,L"Geronimo-Win64-Shipping.exe");
+    return slash && !_wcsicmp(slash+1,L"Tactical Assault VR.exe");
 }
 void post(const char *data) {
     if(sender!=INVALID_SOCKET)
@@ -64,24 +68,24 @@ void begin() {
     endpoint.sin_family=AF_INET;
     endpoint.sin_addr.s_addr=htonl(INADDR_LOOPBACK);
     endpoint.sin_port=htons(bridgePort);
-    post("GRV1 READY");
+    post("TVR1 READY");
 }
 Result startSession(Handle session,const void *info) {
     Result result=beginSession(session,info);
     if(result==0) {
         AcquireSRWLockExclusive(&bindings);
-        head=controllers[0]=controllers[1]={};
+        head=controllers[0]=controllers[1]={};resetHands();aiming[0]=aiming[1]={};
         memset(hands,0,sizeof hands);
         memset(triggers,0,sizeof triggers);
         ReleaseSRWLockExclusive(&bindings);
-        post("GRV1 LIVE");
+        post("TVR1 LIVE");
     }
     return result;
 }
 Result shutdownInstance(Handle instance) {
     Result result=destroy(instance);
     if(result==0 && instance==active) {
-        post("GRV1 END");
+        post("TVR1 END");
         active=nullptr;
         if(sender!=INVALID_SOCKET) {
             closesocket(sender);
@@ -90,7 +94,7 @@ Result shutdownInstance(Handle instance) {
         }
         AcquireSRWLockExclusive(&bindings);
         memset(spaces,0,sizeof spaces);memset(posePaths,0,sizeof posePaths);
-        head=controllers[0]=controllers[1]={};
+        head=controllers[0]=controllers[1]={};resetHands();aiming[0]=aiming[1]={};
         memset(known,0,sizeof(known));
         candidateCount=inputCount=0;
         overflow=false;
@@ -177,11 +181,11 @@ template<class T> const char *inputEvent(const Action *a,const ActionState<T> *s
     if(!mask || (trigger && mask==3)) return nullptr;
 
     static constexpr const char *messages[][3]={
-        {"GRV1 GRIP L DOWN","GRV1 GRIP L UP","GRV1 GRIP L HOLD"},
-        {"GRV1 GRIP R DOWN","GRV1 GRIP R UP","GRV1 GRIP R HOLD"},
-        {"GRV1 GRIP U DOWN","GRV1 GRIP U UP","GRV1 GRIP U HOLD"},
-        {"GRV1 TRIGGER L DOWN","GRV1 TRIGGER L UP","GRV1 TRIGGER L HOLD"},
-        {"GRV1 TRIGGER R DOWN","GRV1 TRIGGER R UP","GRV1 TRIGGER R HOLD"}
+        {"TVR1 GRIP L DOWN","TVR1 GRIP L UP","TVR1 GRIP L HOLD"},
+        {"TVR1 GRIP R DOWN","TVR1 GRIP R UP","TVR1 GRIP R HOLD"},
+        {"TVR1 GRIP U DOWN","TVR1 GRIP U UP","TVR1 GRIP U HOLD"},
+        {"TVR1 TRIGGER L DOWN","TVR1 TRIGGER L UP","TVR1 TRIGGER L HOLD"},
+        {"TVR1 TRIGGER R DOWN","TVR1 TRIGGER R UP","TVR1 TRIGGER R HOLD"}
     };
     const auto &event=messages[(trigger ? 3 : 0)+mask-1];
     auto &hand=trigger ? triggers[mask-1] : hands[mask-1];
@@ -211,10 +215,16 @@ template<class T> Result observe(Handle session,Result result,const Action *a,co
     if(result!=0 || !a || !a->action || !state || sender==INVALID_SOCKET) return result;
     AcquireSRWLockExclusive(&bindings);
     const char *event=inputEvent(a,state);
+    bool pull=false;
+    Output target=handEvent(session,event,state->active!=0,pull);
+    const char* extra=poseEvent(session,event);
     const char *pack=event && state->active ? packEvent(session,event) : nullptr;
     ReleaseSRWLockExclusive(&bindings);
+    if(extra)post(extra);
     if(event) post(event);
     if(pack) post(pack);
+    if(pull)post(event[10]=='L'?"TVR1 SLIDE L":"TVR1 SLIDE R");
+    tap(target,pull,event && !strcmp(event+12,"HOLD"));
     return result;
 }
 Result onBoolean(Handle session,const Action *a,BooleanState *state) {
@@ -232,15 +242,31 @@ char side(const Action *a) {
     return mask==1 ? 'L' : mask==2 ? 'R' : 'U';
 }
 Result mirror(Handle session,const Action *a,const Vibration *v) {
-    auto result=apply(session,a,v);
+    Vibration changed{};
+    const Vibration* pass=v;
+    if(v && v->type==13 && v->amplitude>0 && v->amplitude<=1){
+        float gain=handScale();
+        if(gain>=0 && gain!=1){
+            changed=*v;
+            changed.amplitude=fminf(1,v->amplitude*gain);
+            pass=&changed;
+        }
+    }
+    auto result=apply(session,a,pass);
     if(result!=0 || !a || !v || v->type!=13 || sender==INVALID_SOCKET) return result;
     if(!(v->amplitude>0 && v->amplitude<=1 && v->hz>=0 && v->hz<=100000)) return result;
     int amplitude=int(v->amplitude*100+0.5f);
     int ms=v->nanoseconds<=0 ? 0 : v->nanoseconds>=60000000000LL ? 60000 :
         int((v->nanoseconds+999999)/1000000);
+    char label=side(a);
+    if(session && a->action && !a->next && (label=='L' || label=='R')){
+        AcquireSRWLockExclusive(&bindings);
+        outputs[label=='L'?0:1]={session,*a,GetTickCount64()+ULONGLONG(ms>0?ms:10)};
+        ReleaseSRWLockExclusive(&bindings);
+    }
     char data[80];
-    if(amplitude>0 && snprintf(data,sizeof data,"GRV1 %c %d.%02d %d %d",
-           side(a),amplitude/100,amplitude%100,ms,int(v->hz+0.5f))>0) post(data);
+    if(amplitude>0 && snprintf(data,sizeof data,"TVR1 %c %d.%02d %d %d",
+           label,amplitude/100,amplitude%100,ms,int(v->hz+0.5f))>0) post(data);
     return result;
 }
 template<typename T> T resolve(Handle h,const char *key) {
@@ -259,6 +285,8 @@ Result dispatch(Handle instance,const char *key,Proc *out) {
             if(!strcmp(key,"xrDestroySpace")) *out=reinterpret_cast<Proc>(onDestroySpace);
             if(!strcmp(key,"xrDestroySession")) *out=reinterpret_cast<Proc>(onDestroySession);
         }
+        if(destroyAction && !strcmp(key,"xrDestroyAction"))*out=reinterpret_cast<Proc>(onDropAction);
+        if(destroySet && !strcmp(key,"xrDestroyActionSet"))*out=reinterpret_cast<Proc>(onDropSet);
         if(!strcmp(key,"xrApplyHapticFeedback")) *out=reinterpret_cast<Proc>(mirror);
         if(readBoolean && !strcmp(key,"xrGetActionStateBoolean")) *out=reinterpret_cast<Proc>(onBoolean);
         if(readFloat && !strcmp(key,"xrGetActionStateFloat")) *out=reinterpret_cast<Proc>(onFloat);
@@ -287,6 +315,8 @@ Result createInstance(const void *info,const Chain *chain,Handle *out) {
     auto result=forwardCreate(info,chain,out);
     if(result!=0) return result;
     auto h=*out;
+    destroyAction=resolve<Destroy>(h,"xrDestroyAction");
+    destroySet=resolve<Destroy>(h,"xrDestroyActionSet");
     destroy=resolve<Destroy>(h,"xrDestroyInstance");
     beginSession=resolve<BeginSession>(h,"xrBeginSession");
     apply=resolve<Apply>(h,"xrApplyHapticFeedback");

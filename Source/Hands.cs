@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Threading;
 
 partial class Bridge {
@@ -33,7 +33,7 @@ partial class Bridge {
     }
     static void MarkShot(){Interlocked.Exchange(ref recoilAt,Now);pending=false;}
     static bool ReadHand(string s){
-        if(!s.StartsWith("GRV1 TRIGGER ")&&!s.StartsWith("GRV1 GRIP "))return false;
+        if(!s.StartsWith("TVR1 TRIGGER ")&&!s.StartsWith("TVR1 GRIP "))return false;
         var a=s.Split(' ');bool trigger=a[1]=="TRIGGER";
         if(!ready||a.Length!=4||(a[2]!="L"&&a[2]!="R")||(a[3]!="DOWN"&&a[3]!="HOLD"&&a[3]!="UP"))return trigger;
         lock(triggerLock){
@@ -75,7 +75,7 @@ partial class Bridge {
     static string ResolveHand(string side,string origin){
         string mode=handMode,active=origin=="Audio"?AudioHand(Now):ActiveHand(Now);
         if(mode=="L"||mode=="R"){route="Manual "+mode;return mode;}
-        // UE haptic callbacks can name the supporting hand first.
+        // Game haptic callbacks can name the supporting hand first.
         if(active!="U"){route="Trigger "+active;return active;}
         if(side=="L"||side=="R"){route="Game "+side;return side;}
         string fallback=stockLeft?"L":"R";route="Fallback "+fallback;return fallback;
@@ -97,19 +97,19 @@ partial class Bridge {
         bool was=ready;ready=true;
         foreach(string h in new[]{"L","R"}){
             ResetHands();string other=h=="L"?"R":"L";
-            ReadHand("GRV1 GRIP "+other+" DOWN");
+            ReadHand("TVR1 GRIP "+other+" DOWN");
             Check(ActiveHand(Now)=="U");
-            ReadHand("GRV1 TRIGGER "+h+" DOWN");
+            ReadHand("TVR1 TRIGGER "+h+" DOWN");
             Check(Supporting(h,Now)&&!Supporting(other,Now)&&!Supporting(h,Now+1200));
             Check(ResolveHand(other,"Game")==h && ResolveHand("U","Audio")==h);
-            ReadHand("GRV1 TRIGGER "+h+" HOLD");
+            ReadHand("TVR1 TRIGGER "+h+" HOLD");
             Check(ActiveHand(Now+330)=="U");
             handMode=other;Check(ResolveHand("U","Audio")==other);handMode="auto";
-            ReadHand("GRV1 TRIGGER "+h+" UP");
+            ReadHand("TVR1 TRIGGER "+h+" UP");
             Check(ActiveHand(Now+125)=="U"&&AudioHand(Now+117)=="U");
             ResetHands();
-            ReadHand("GRV1 GRIP L DOWN");ReadHand("GRV1 GRIP R DOWN");
-            ReadHand("GRV1 TRIGGER "+h+" DOWN");ReadHand("GRV1 TRIGGER "+h+" UP");
+            ReadHand("TVR1 GRIP L DOWN");ReadHand("TVR1 GRIP R DOWN");
+            ReadHand("TVR1 TRIGGER "+h+" DOWN");ReadHand("TVR1 TRIGGER "+h+" UP");
             long up=(h=="L"?lt:rt).released;
             Check(ActiveHand(up+117)=="U"&&AudioHand(up+117)==h&&AudioHand(up+230)==h);
             Check(AudioHand(up+231)=="U");

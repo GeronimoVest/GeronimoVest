@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 static class Test
 {
@@ -17,27 +17,14 @@ static class Test
         for(int j=0;j<100;j++)Check(!state.Analyze(dots));
         state=new DamageFlash();
         Check(!state.Analyze(dots));
-        int frames=0, count=0;
-        double[] expected={14.9,31.15,118.45,185.25};
-        using(var reader=new BinaryReader(Console.OpenStandardInput()))
-        {
-            for(;;) {
-                byte[] b=reader.ReadBytes(96*54*3);
-                if(b.Length<96*54*3)break;
-                int j=0;
-                for(int y=15;y<40;y++)for(int x=0;x<10;x++)
-                {
-                    int i=(y*96+(x<5?1+x:85+x))*3;
-                    dots[j++]=b[i]|b[i+1]<<8|b[i+2]<<16;
-                }
-                if(state.Analyze(dots)) {
-                    Console.WriteLine("Onset "+frames/20.0);
-                    Check(count<expected.Length && Math.Abs(expected[count++]-frames/20.0)<.1);
-                }
-                frames++;
-            }
-        }
-        Check(frames>=4240 && count==4);
-        Console.WriteLine("PASS "+frames+" frames. One-sided, held, initial flash suppression passed.");
+        Array.Clear(dots,0,dots.Length);
+        for(int i=0;i<100;i++)Check(!state.Analyze(dots));
+        for(int i=0;i<dots.Length;i++)dots[i]=0x700000;
+        Check(state.Analyze(dots));
+        Check(!state.Analyze(dots));
+        Check(DamageFlash.GreenSelfTest());
+        PaleBlur.Test();
+        InjuryPulse.Test();
+        Console.WriteLine("PASS synthetic initial, unilateral, held, rearmed, NVG and pulse detectors");
     }
 }

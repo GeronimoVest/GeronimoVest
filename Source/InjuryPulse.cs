@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 
 // Bilateral edge colour estimate. No image, health value or raw pose is logged.
 public sealed class InjuryPulse {
@@ -97,5 +97,77 @@ public sealed class PaleBlur {
                 if(x.Push(a,k*125))throw new Exception("Pale blur rejection");
             }
         }
+    }
+}
+
+// Analyse 10 ms of 48 kHz mono game audio per call. Require two short,
+// low-frequency envelopes. Do not treat a loud sample as a heartbeat.
+public sealed class ThumpDetector {
+    double low,dc;
+    int width,quiet;
+    long clock,previous=-10000;
+    bool contaminated;
+    public bool Push(short[] samples,bool impact){
+        clock+=10;
+        double bass=0,edge=0;
+        foreach(short x in samples){
+            dc+=.003*(x-dc);
+            low+=.025*(x-dc-low);
+            double high=x-dc-low;
+            bass+=low*low;edge+=high*high;
+        }
+        bool tone=bass>samples.Length*125*125 && bass>edge*1.3;
+        if(impact){previous=-10000;contaminated=true;quiet=0;}
+        if(tone){width++;quiet=0;return false;}
+        if(++quiet<3)return false;
+        int n=width;width=0;
+        bool ok=!contaminated&&n>=3&&n<=19;
+        contaminated=false;
+        if(!ok)return false;
+        long gap=clock-previous;previous=clock;
+        return gap>=140&&gap<=1150;
+    }
+    public static void Test(){
+        for(int mode=0;mode<5;mode++){
+            var d=new ThumpDetector();int count=0;
+            for(int k=0;k<160;k++){
+                var a=new short[480];
+                if(mode==3||k<8||(mode!=2&&k>=60&&k<68))
+                    for(int i=0;i<a.Length;i++)a[i]=(short)(2200*Math.Sin((k*480+i)*2*Math.PI*(mode==1?2000:72)/48000));
+                if(d.Push(a,mode==4&&(k==0||k==60)))count++;
+            }
+            if(count!=(mode==0?1:0))throw new Exception("Thump rejection "+mode);
+        }
+    }
+}
+public sealed class SevereInjury {
+    long start=-1,last=-10000,lastBeat=-10000,until=-10000,previousAudio=-10000;
+    bool clearSeen;
+    public bool Push(int red,long audio,long now){
+        if(now-last>300||now<last){clearSeen=false;start=-1;until=-10000;}
+        last=now;
+        if(red<12){clearSeen=true;start=-1;until=-10000;return false;}
+        if(red<26){start=-1;return false;}
+        if(!clearSeen)return false;
+        if(start<0)start=now;
+        if(now-start<375)return false;
+        bool fresh=audio>=start-250&&audio>previousAudio&&now>=audio&&now-audio<=550;
+        if(fresh){previousAudio=audio;until=now+1150;}
+        if(now>until||now-lastBeat<(fresh?450:625))return false;
+        lastBeat=now;return true;
+    }
+    public static void Test(){
+        for(int mode=0;mode<5;mode++){
+            var d=new SevereInjury();int count=0;
+            for(int k=0;k<30;k++){
+                int red=mode==4?40:k<3||mode==1||k>=21||mode==2&&k>4?0:40;
+                if(d.Push(red,mode==3?-10000:Math.Min(k,16)/4*500,k*125)){
+                    if(k>=21)throw new Exception("Pulse after recovery");
+                    count++;
+                }
+            }
+            if(mode==0?count<2:count!=0)throw new Exception("Severe injury "+mode);
+        }
+        Console.WriteLine("PASS  Severe injury, recovery, sound alone, red flash, visual alone, steady red");
     }
 }

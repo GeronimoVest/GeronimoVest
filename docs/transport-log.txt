@@ -1,0 +1,106 @@
+Testing STARTUP
+/v2/feedbacks?app_id=local.tavr.vest&app_name=TAVR%20Vest
+PASS: automatic left then right
+PASS: three connection beats, one ready beat, left chest only
+PASS paused startup, swapped weapon sides, verified connection, delayed LIVE and duplicate suppression
+Testing SEVERE
+/v2/feedbacks?app_id=local.tavr.vest&app_name=TAVR%20Vest
+PASS: automatic left then right
+PASS: three connection beats, one ready beat, left chest only
+PASS severe double beat, gap, left chest, duplicate suppression
+Testing BASE
+/v2/feedbacks?app_id=local.tavr.vest&app_name=TAVR%20Vest
+PASS: automatic left then right
+PASS: three connection beats, one ready beat, left chest only
+[
+  80, 100, 65, 45, 90,  70,
+  50,  50, 50, 65, 70, 100,
+  70,  55, 75, 35
+]
+PASS raw handling, blast, stock, rifle, kick, hit and echo
+Testing TAVGESTURES
+/v2/feedbacks?app_id=local.tavr.vest&app_name=TAVR%20Vest
+PASS: automatic left then right
+PASS: three connection beats, one ready beat, left chest only
+[
+  48, 40, 35, 48,
+  35, 48, 40, 70
+]
+PASS TAV grip gate, malformed rejection, steady chest, belt mirroring, slide and rear pull
+Testing REJOIN
+/v2/feedbacks?app_id=local.tavr.vest&app_name=TAVR%20Vest
+PASS: automatic left then right
+PASS: three connection beats, one ready beat, left chest only
+[ 70 ]
+PASS reconnect, dropped offline pistol, immediate rifle and no repeated shoulders
+Testing HAND155
+/v2/feedbacks?app_id=local.tavr.vest&app_name=TAVR%20Vest
+PASS: automatic left then right
+PASS: three connection beats, one ready beat, left chest only
+[ 70, 70, 45, 45 ]
+PASS dual grip late audio rifle, direct pistol, left/right mirrors, no dry recoil
+Testing PACK155
+/v2/feedbacks?app_id=local.tavr.vest&app_name=TAVR%20Vest
+PASS: automatic left then right
+PASS: three connection beats, one ready beat, left chest only
+[
+  56, 56, 56, 56, 56, 56, 56,
+  56, 65, 55, 65, 55, 80, 56,
+  56, 56, 56, 56, 56, 56, 56
+]
+PASS mirrored draw and stow and radiating heartbeat
+Testing RUSH155
+/v2/feedbacks?app_id=local.tavr.vest&app_name=TAVR%20Vest
+PASS: automatic left then right
+PASS: three connection beats, one ready beat, left chest only
+[
+  65, 55, 65, 55, 80, 155,
+  65, 55, 65, 55, 80, 265,
+  65, 55, 65, 55, 80
+]
+PASS three radiating near-miss beats and repeat suppression
+Testing GEAR
+/v2/feedbacks?app_id=local.tavr.vest&app_name=TAVR%20Vest
+PASS: automatic left then right
+PASS: three connection beats, one ready beat, left chest only
+[
+  45, 70, 70, 48, 65,
+  35, 48, 55, 40, 55,
+  75, 35
+]
+PASS one-hand, support, release, reload, slide, bump, 140% hit and disabled NVG
+Testing V153
+/v2/feedbacks?app_id=local.tavr.vest&app_name=TAVR%20Vest
+PASS: automatic left then right
+PASS: three connection beats, one ready beat, left chest only
+[
+  78, 52, 36, 32, 45,
+  90, 70, 50, 50, 50
+]
+PASS front holster, debounce, L flyby and close blast
+Testing V154
+/v2/feedbacks?app_id=local.tavr.vest&app_name=TAVR%20Vest
+PASS: automatic left then right
+PASS: three connection beats, one ready beat, left chest only
+[
+   70, 70, 45, 90, 70, 50, 50,
+   50, 45, 90, 70, 50, 50, 50,
+  100, 54,  4, 54
+]
+PASS guarded audio blast, full direct blast, stock during kick and rear follow-through
+Testing V150
+/v2/feedbacks?app_id=local.tavr.vest&app_name=TAVR%20Vest
+PASS: automatic left then right
+PASS: three connection beats, one ready beat, left chest only
+[
+  45, 70, 45, 90, 28, 40,
+  24, 50, 50, 50, 35, 48,
+  70, 95, 95
+]
+PASS strict audio, dry pull, paired shots, hand swap, concurrent blast and recoil, grip and drag
+Testing PERF
+/v2/feedbacks?app_id=local.tavr.vest&app_name=TAVR%20Vest
+PASS: automatic left then right
+PASS: three connection beats, one ready beat, left chest only
+Mock UDP to WebSocket delivery ms, n=60, median / p95 / max 0.4569000000001324 0.5958999999998014 14.607400000000325
+Passed 13 of 13 scenarios

@@ -1,11 +1,11 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Text;
 using System.Collections.Generic;
 using System.Text.RegularExpressions;
 using System.Threading;
 partial class Bridge {
-    static readonly string[] gainKeys={"pistol","smg","rifle","shotgun","precision","suppressed","stock","hit","echo","kick","grab","handling","optic","aim","blast","near","decay","whiz","rapid","pickup","threshold","rear","pressure","rebound","retrigger","bang","flashbang","support","reload","slide","bump","holster","injury","pack","rush"};
+    static readonly string[] gainKeys={"pistol","smg","rifle","shotgun","precision","suppressed","stock","hit","echo","kick","grab","handling","optic","aim","blast","near","decay","whiz","rapid","pickup","threshold","rear","pressure","rebound","retrigger","bang","flashbang","support","reload","slide","bump","holster","injury","pack","rush","hands","pull"};
     static readonly string[] weaponKeys={"auto","pistol","smg","rifle","shotgun","precision","suppressed"};
     static volatile string weapon="auto";
     static volatile bool directional=true,gripAssist=false;
@@ -29,8 +29,10 @@ partial class Bridge {
             case "stock":case "rebound":return 35;
             case "pressure":return 60;
             case "kick":return 75;
-            case "grab":return 20;
-            case "pickup":return 30;
+            case "grab":return 50;
+            case "aim":return 50;
+            case "pull":return 125;
+            case "pickup":return 75;
             case "echo":return 85;
             default:return 100;
         }
@@ -41,12 +43,12 @@ partial class Bridge {
         int i=Array.IndexOf(gainKeys,name);
         return i<0?100:Volatile.Read(ref gains[i]);
     }
-    static int MaxGain(string key){return key=="support"?65:150;}
+    static int MaxGain(string key){return key=="hands"?200:key=="support"?65:150;}
     static void SetGain(string key,int value){
         int i=Array.IndexOf(gainKeys,key);
         if(i>=0)Volatile.Write(ref gains[i],Math.Max(MinimumGain(key),Math.Min(MaxGain(key),value)));
     }
-    static readonly string configDir=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"GeronimoVest","1.5.5");
+    static readonly string configDir=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"TAVVest","1.0.0");
     static readonly string configFile=Path.Combine(configDir,"current.ini");
     static string vestSlot="General";
     static bool ValidSlot(string slot){return slot=="General"||slot=="X40"||slot=="Pro";}
@@ -120,7 +122,7 @@ partial class Bridge {
         bool assist=!d.ContainsKey("stockAssist") || number("stockAssist",0,0,1)==1;
         bool firm=!d.ContainsKey("firmStock") || number("firmStock",0,0,1)==1;
         int level=number("strength",25,10,85);
-        bool[] flags={false,true,false,true,false,false,true,true,false,true,false,false};
+        bool[] flags={false,true,false,true,false,false,true,true,true,true,false,false};
         for(int i=0;i<flags.Length;i++)flags[i]=number(switchNames[i],flags[i]?1:0,0,1)==1;
         int[] values=Array.ConvertAll(gainKeys,k=>!d.ContainsKey("gain."+k) && (k=="rush"||k=="injury"||k=="pack"||k=="holster"||k=="reload"||k=="slide"||k=="bump"||k=="support")?DefaultGain(k):number("gain."+k,DefaultGain(k),MinimumGain(k),MaxGain(k)));
         for(int i=0;i<values.Length;i++)Volatile.Write(ref gains[i],values[i]);
@@ -145,6 +147,7 @@ partial class Bridge {
         if(settingsLoaded||mock)return;
         settingsLoaded=true;
         try{
+            gripAssist=true;
             var previous=Path.Combine(Path.GetDirectoryName(configDir),"1.5.4","current.ini");
             if(!File.Exists(previous))previous=Path.Combine(Path.GetDirectoryName(configDir),"1.5.3","current.ini");
             if(!File.Exists(previous))previous=Path.Combine(Path.GetDirectoryName(configDir),"1.5.2","current.ini");

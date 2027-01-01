@@ -1,0 +1,13 @@
+{
+  "file_format_version": "1.0.0",
+  "api_layer": {
+    "name": "XR_APILAYER_LOCAL_tav_v150",
+    "library_path": ".\\TAVLayer.dll",
+    "api_version": "1.0",
+    "implementation_version": "6",
+    "disable_environment": "XR_DISABLE_TAV_VEST",
+    "description": "TAVR Vest controller haptics bridge"
+  }
+}
+
+

@@ -44,8 +44,8 @@ static_assert(sizeof(Action)==32 && sizeof(Vibration)==32 && sizeof(Profile)==40
 static_assert(sizeof(BooleanState)==40 && sizeof(FloatState)==40);
 static_assert(offsetof(BooleanState,current)==16 && offsetof(FloatState,current)==16);
 static_assert(offsetof(BooleanState,active)==32 && offsetof(FloatState,active)==32);
-constexpr char name[] = "XR_APILAYER_LOCAL_geronimo_v150";
-#ifdef GERONIMO_ISOLATED_TEST
+constexpr char name[] = "XR_APILAYER_LOCAL_tav_v150";
+#ifdef TAV_ISOLATED_TEST
 constexpr uint16_t bridgePort = 48231;
 #else
 constexpr uint16_t bridgePort = 49330;

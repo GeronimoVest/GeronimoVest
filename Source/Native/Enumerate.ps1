@@ -1,4 +1,4 @@
-param([string]$Loader = 'D:\SteamLibrary\steamapps\common\GERONIMO\Engine\Binaries\ThirdParty\OpenXR\win64\openxr_loader.dll')
+param([Parameter(Mandatory=$true)][string]$Loader)
 $ErrorActionPreference = 'Stop'
 # Test discovery via a process-only path. This does not verify HKCU registration.
 $previous = $env:XR_API_LAYER_PATH
@@ -21,7 +21,7 @@ public class CheckLayer {
         for(int i=0;i<n;i++){
           var s=Marshal.PtrToStringAnsi(p+i*544+16);
           Console.WriteLine(s);
-          if(s=="XR_APILAYER_LOCAL_geronimo_v150")return;
+          if(s=="XR_APILAYER_LOCAL_tav_v150")return;
         }
         throw new Exception("Layer missing");
       }finally{Marshal.FreeHGlobal(p);}

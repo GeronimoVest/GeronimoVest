@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 
 // Experimental sound cues. Push accepts 10 ms of mono PCM at 48 kHz.
 // A transient must be followed by the expected frequency changes.

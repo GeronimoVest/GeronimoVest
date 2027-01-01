@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 static class Test {
     static void Main(string[] args) {

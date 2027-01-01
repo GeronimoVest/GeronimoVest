@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Text;
 using System.Globalization;
@@ -27,7 +27,7 @@ partial class Bridge {
                     for(int i=0;i<lines.Length-1;i++){
                         string[] fields=lines[i].Trim().Split(' ');
                         long stamp;int serial;
-                        if(fields.Length!=5||fields[0]!="GRV2"||!long.TryParse(fields[1],out stamp)||!int.TryParse(fields[2],out serial)||
+                        if(fields.Length!=5||fields[0]!="TVR2"||!long.TryParse(fields[1],out stamp)||!int.TryParse(fields[2],out serial)||
                         stamp<Unix()-2||stamp>Unix()+1||Array.IndexOf(new[]{"L","R","U","FL","FR","BL","BR","F","B"},fields[4])<0)continue;
                         if(Array.IndexOf(new[]{"HOTBLAST","HOLSTER","NVG","SLIDE","RELOAD","BUMP","READY","SHOT","KICK","HIT","STOCK","BLAST","NEAR","BANG","FLASHBANG","AIM","GRAB","HOLD","DRAG","STRUGGLE","RELEASE","PICKUP","WHIZ","PISTOL","RIFLE","SHOTGUN","SMG","PRECISION","SUPPRESSED"},fields[3])>=0)accept(fields[3].ToLowerInvariant(),fields[4]);
                     }
@@ -51,12 +51,17 @@ partial class Bridge {
         }
     }
     static void ObserveInjury(){
-        DamageFlash injury=null;
+        DamageFlash injury=null;SevereInjury severe=null;long priorityUntil=-1;
         while(!stop){
             if((injuryOn||rushOn)&&game&&targetPid>0&&detected&&!paused){
-                if(injury==null)injury=new DamageFlash();
+                if(injury==null){injury=new DamageFlash();severe=new SevereInjury();priorityUntil=-1;}
                 int power=injury.PollPulse(targetPid,Now);
-                if(power>0&&injuryOn&&game&&!paused)QueueCue("injury","L","Mirror",power);
+                long now=Now;
+                bool heavy=severe.Push(injury.BilateralRed,enabled&&injuryOn?Interlocked.Read(ref bassAt):-10000,now);
+                if(heavy&&injuryOn&&enabled&&game&&!paused){
+                    priorityUntil=now+720;
+                    QueueCue("injury","L","Severe",160);
+                }else if(power>0&&now>=priorityUntil&&injuryOn&&game&&!paused)QueueCue("injury","L","Mirror",power);
                 else if(injury.NearMiss&&rushOn&&game&&!paused)QueueCue("rush","L","Mirror");
             }else injury=null;
             Thread.Sleep(125);
@@ -75,7 +80,7 @@ partial class Bridge {
     }
     static long lastDirect=-20000,signalAt=-20000,heard,directCount;
     static volatile string source="Waiting",lastEvent="None";
-    static string path=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Geronimo","Saved","GeronimoVest.events");
+    static string path=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"TAV","Saved","TAVVest.events");
     static bool Adapter {get{return Now-Interlocked.Read(ref lastDirect)<11000;}}
     class Effect {
         public string name,side,origin,key;public long time;public int stage,power=100;public long until,began;public int[] frame;public bool echo,travel,support,guarded;
@@ -174,6 +179,7 @@ partial class Bridge {
     static string FilterEffect(Effect e,long t){
         long prev;
         if(t-e.time>190)return "expired";
+        if(e.origin=="Severe"&&(!injuryOn||!enabled))return "severe off";
         if(e.origin=="Mirror"&&e.name=="injury"&&!injuryOn)return "pulse off";
         if(e.origin=="Shoulder"&&!packOn)return "pack off";
         if(e.origin=="Audio"&&!enabled)return "audio off";
@@ -259,6 +265,7 @@ partial class Bridge {
         if(latest==null)latest=activeEffects[activeEffects.Count-1];
         source=latest.origin;lastEvent=latest.name;
         Emit(v,Composite(activeEffects),(int)Math.Max(1,boundary-t),source+" / "+latest.name,0);
+        foreach(var e in activeEffects)if(e.began==t&&e.stage==1&&e.name=="injury"&&(e.origin=="Severe"||e.origin=="Preview"&&e.power==160))SignalSevere();
         foreach(var e in activeEffects)if(e.began==t)
             Note(e.origin,(e.name=="shot"?"shot "+e.key+(e.support&&Gain("support")>0?" +support":""):e.guarded?"blast [guard]":e.name)+" "+e.side,"Sent "+e.stage+"/"+Stages(e),e.time);
         return true;
@@ -275,11 +282,11 @@ partial class Bridge {
         string test=Path.GetTempFileName();
         try{
             long stamp=(DateTime.UtcNow.Ticks-621355968000000000L)/10000000;
-            string start="GRV2 "+stamp+" 1 ";
+            string start="TVR2 "+stamp+" 1 ";
             File.WriteAllText(test,start+"SHOT U\n");
             var reader=new EventLog(test);string result="";
             Action<string,string> accept=(n,s)=>result+=n+s;
-            File.AppendAllText(test,"GRV2 12 2 STOCK L\n"+start+"HIT U\n"+start+"KIC");
+            File.AppendAllText(test,"TVR2 12 2 STOCK L\n"+start+"HIT U\n"+start+"KIC");
             reader.Poll(accept);Check(result=="hitU");
             File.AppendAllText(test,"K U\n"+start+"STOCK R\n"+start+"INVALID U\n");
             File.AppendAllText(test,start+"HIT BR\n"+start+"NEAR U\n");reader.Poll(accept);Check(result=="hitUkickUstockRhitBRnearU");

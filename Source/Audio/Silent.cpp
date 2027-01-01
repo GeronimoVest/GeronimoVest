@@ -1,4 +1,4 @@
-#define AUDIO_TEST
+﻿#define AUDIO_TEST
 #include "Audio.cpp"
 #include <cassert>
 // Capture only this silent test program's own output. It renders nothing.

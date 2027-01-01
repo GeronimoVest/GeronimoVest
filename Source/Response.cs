@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -10,7 +10,7 @@ partial class Bridge {
         lock(journal)rows=sessionLog.ToArray();
         if(rows.Length==0)return;
         WriteConfig(Path.Combine(configDir,"Last-session.txt"),
-            "GeronimoVest 1.5.5 | "+DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss zzz")+Environment.NewLine+
+            "TAVR Vest 1.0.2 | "+DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss zzz")+Environment.NewLine+
             "Last "+rows.Length+" events | "+ShotStats()+Environment.NewLine+
             "Local time | Source | Event and side | Result and bridge delay"+Environment.NewLine+
             string.Join(Environment.NewLine,rows)+Environment.NewLine);
@@ -43,10 +43,15 @@ partial class Bridge {
         QueueCue(name,"U","Preview");
     }
     static bool Grip(string s){
-        if(!s.StartsWith("GRV1 GRIP "))return false;
+        if(!s.StartsWith("TVR1 GRIP "))return false;
         var a=s.Split(' ');
         if(a.Length!=4||(a[2]!="L"&&a[2]!="R"&&a[2]!="U"))return true;
         string n=a[3]=="DOWN"?"grab":a[3]=="UP"?"release":a[3]=="HOLD"?"hold":null;
+        int i=a[2]=="L"?0:1;
+        if(n!=null&&a[2]!="U"&&Now<=lowUntil[i]){
+            if(n=="release")lowUntil[i]=-1;
+            else {lowUntil[i]=Now+1400;return true;}
+        }
         if(n!=null&&ready&&gripAssist)QueueCue(n,a[2],"Grip estimate");
         return true;
     }
@@ -117,13 +122,21 @@ partial class Bridge {
         }else if(n=="kick"&&s==1){
             for(int i=32;i<40;i++)a[i]=p*45/100;
         }else if(n=="aim"||n=="pickup"||n=="grab"||n=="hold"||n=="release"||n=="handling"){
-            int q=n=="hold"?p/4:n=="release"?p/3:n=="aim"?p/2:n=="pickup"?p*2/3:p;
-            a[c]=q;a[c+1]=q;a[4+c]=q*2/3;
-            if(n=="grab"||n=="hold"){a[c+5]=q;a[c+9]=q/2;a[c+20]=q/3;}
+            int q=n=="hold"?p/3:n=="release"?p/3:p;
+            if(n=="pickup"||n=="release"){
+                // Belt and vest pockets, preserving the tracked side.
+                a[12+c]=q;a[13+c]=q;a[16+c]=q/2;a[17+c]=q/2;
+            }else{
+                a[4+c]=q;a[5+c]=q;a[c]=q/2;
+                if(n=="grab"||n=="hold"){
+                    int back=Math.Min(85,(q*Gain("pull")+50)/100);
+                    a[c+24]=back;a[c+25]=back;a[c+28]=back/2;
+                }
+            }
         }else if(n=="drag"||n=="struggle"){
-            int j=((s%2==0)^(c==0))?3:0;
+            int j = ((s%2==0)^(c==0))?3:0;
             int q=n=="drag"?p*2/3:(s==1?p/2:p);
-            a[8+j]=a[28+j]=q;a[12+j]=q/2;
+            a[8+j]=q;a[28+j]=Math.Min(85,q*Gain("pull")/100);a[12+j]=q/2;
         }else if(n=="whiz"){
             // A light edge-to-collar brush. Do not invent a side or panel
             // when the sound location is centered or directly alongside.
@@ -291,9 +304,9 @@ partial class Bridge {
             }
         }
         Check(!gripAssist);
-        detected=ready=true;Grip("GRV1 GRIP L DOWN");Check(queued.Count==0);
+        detected=ready=true;Grip("TVR1 GRIP L DOWN");Check(queued.Count==0);
         gripAssist=true;
-        foreach(string action in new[]{"DOWN","HOLD","UP"})Grip("GRV1 GRIP L "+action);
+        foreach(string action in new[]{"DOWN","HOLD","UP"})Grip("TVR1 GRIP L "+action);
         Check(String.Join(",",queued.Select(q=>q.name))=="grab,hold,release");
         ClearEffects();gripAssist=detected=ready=false;
         string file=Path.GetTempFileName();
@@ -301,7 +314,7 @@ partial class Bridge {
             var reader=new EventLog(file);int hits=0;
             string[] names={"RELOAD","SLIDE","BUMP","NVG","AIM","PISTOL","GRAB","HOLD","DRAG","STRUGGLE","RELEASE","PICKUP","SMG","RIFLE","SHOTGUN","PRECISION","SUPPRESSED","WHIZ"};
             long stamp=(DateTime.UtcNow.Ticks-621355968000000000L)/10000000;
-            File.AppendAllLines(file,names.Select((name,i)=>"GRV2 "+stamp+" "+i+" "+name+" L"));
+            File.AppendAllLines(file,names.Select((name,i)=>"TVR2 "+stamp+" "+i+" "+name+" L"));
             reader.Poll((n,s)=>{Check(n==names[hits++].ToLowerInvariant()&&s=="L");});
             Check(hits==names.Length);
         }finally{File.Delete(file);}

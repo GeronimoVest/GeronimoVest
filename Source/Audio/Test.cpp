@@ -1,12 +1,12 @@
-#define AUDIO_TEST
+﻿#define AUDIO_TEST
 #include "Audio.cpp"
 #include <cassert>
 int main() {
     assert(parsePid(L"12345")==12345);
     for(auto bad:{L"0",L"-2",L"0000",L"",L"1 ",L" 2",L"1.exe",L"4294967296"}) assert(!parsePid(bad));
-    assert(targetName(L"D:\\Steam\\Geronimo-Win64-Shipping.EXE"));
-    assert(!targetName(L"D:\\SmokeGeronimo-Win64-Shipping.exe"));
-    assert(!targetName(L"D:\\Geronimo-Win64-Shipping.exe.bak"));
+    assert(targetName(L"D:\\Steam\\Tactical Assault VR.EXE"));
+    assert(!targetName(L"D:\\SmokeTactical Assault VR.exe"));
+    assert(!targetName(L"D:\\Tactical Assault VR.exe.bak"));
     assert(!verify(GetCurrentProcess()));
     auto p=parameters(45);
     assert(p.ActivationType==AUDIOCLIENT_ACTIVATION_TYPE_PROCESS_LOOPBACK);
